@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
 
-import { render } from '@testing-library/react';
+import { render, fireEvent, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
 import initStore from 'app/config/store';
@@ -111,5 +111,27 @@ describe('Header', () => {
     // Instead, shows the login/register entry points
     expect(html).toContain('data-cy="login"');
     expect(html).toContain('data-cy="register"');
+  });
+
+  it('Renders clickable notifications, help modal trigger and profile link when authenticated', () => {
+    const store = initStore();
+    const { container } = render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <Header {...devProps} />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    const notificationsLink = container.querySelector('[data-cy="headerNotifications"]');
+    expect(notificationsLink?.getAttribute('href')).toBe('/notification');
+
+    const profileLink = container.querySelector('[data-cy="headerProfile"]');
+    expect(profileLink?.getAttribute('href')).toBe('/account/settings');
+
+    const helpButton = container.querySelector('[data-cy="headerHelp"]') as HTMLButtonElement;
+    expect(helpButton).toBeTruthy();
+    fireEvent.click(helpButton);
+    expect(screen.getByText(/Guía rápida de SENA Attendance/i)).toBeTruthy();
   });
 });

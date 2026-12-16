@@ -19,6 +19,7 @@ import Sidebar from 'app/shared/layout/sidebar/sidebar';
 import { getProfile } from 'app/shared/reducers/application-profile';
 import { getSession } from 'app/shared/reducers/authentication';
 import { getAccountProfile } from 'app/modules/account/settings/settings.reducer';
+import { getEntities as getNotifications } from 'app/entities/notification/notification.reducer';
 
 const baseHref = document.querySelector('base')!.getAttribute('href')!.replace(/\/$/, '');
 
@@ -45,6 +46,7 @@ export const App = () => {
     // exactamente 'api/account') y dispara un cierre de sesión indebido.
     if (isAuthenticated) {
       dispatch(getAccountProfile());
+      dispatch(getNotifications({ page: 0, size: 1 }));
     }
   }, [isAuthenticated]);
 
@@ -52,7 +54,7 @@ export const App = () => {
   return (
     <BrowserRouter basename={baseHref}>
       <div className="app-container d-flex">
-        <ToastContainer position="top-left" className="toastify-container" toastClassName="toastify-toast" />
+        <ToastContainer position="top-right" className="toastify-container" toastClassName="toastify-toast" />
         <div className="app-sidebar-wrapper d-none d-md-block">
           <Sidebar isAuthenticated={isAuthenticated} isAdmin={isAdmin} isOpenAPIEnabled={isOpenAPIEnabled} />
         </div>
@@ -67,7 +69,7 @@ export const App = () => {
               isOpenAPIEnabled={isOpenAPIEnabled}
             />
           </ErrorBoundary>
-          <div className="container-fluid view-container flex-grow-1" id="app-view-container">
+          <main className="container-fluid view-container flex-grow-1" id="app-view-container">
             {!isAuthenticated ? (
               <Card className="jh-card">
                 <ErrorBoundary>
@@ -80,7 +82,7 @@ export const App = () => {
               </ErrorBoundary>
             )}
             <Footer isAuthenticated={isAuthenticated} />
-          </div>
+          </main>
         </div>
       </div>
     </BrowserRouter>
