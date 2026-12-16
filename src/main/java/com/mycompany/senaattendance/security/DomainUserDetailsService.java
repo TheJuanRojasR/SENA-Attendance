@@ -56,14 +56,30 @@ public class DomainUserDetailsService implements UserDetailsService {
     public static class UserWithId extends org.springframework.security.core.userdetails.User {
 
         private final String id;
+        private final boolean mustChangePassword;
 
         public UserWithId(String login, String password, Collection<? extends GrantedAuthority> authorities, String id) {
+            this(login, password, authorities, id, false);
+        }
+
+        public UserWithId(
+            String login,
+            String password,
+            Collection<? extends GrantedAuthority> authorities,
+            String id,
+            boolean mustChangePassword
+        ) {
             super(login, password, authorities);
             this.id = id;
+            this.mustChangePassword = mustChangePassword;
         }
 
         public String getId() {
             return id;
+        }
+
+        public boolean isMustChangePassword() {
+            return mustChangePassword;
         }
 
         @Override
@@ -81,7 +97,8 @@ public class DomainUserDetailsService implements UserDetailsService {
                 user.getLogin(),
                 user.getPassword(),
                 user.getAuthorities().stream().map(Authority::getName).map(SimpleGrantedAuthority::new).toList(),
-                user.getId()
+                user.getId(),
+                user.isMustChangePassword()
             );
         }
     }

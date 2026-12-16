@@ -2,6 +2,7 @@ package com.mycompany.senaattendance.config;
 
 import io.mongock.runner.springboot.EnableMongock;
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration;
@@ -38,15 +39,15 @@ public class DatabaseConfiguration {
     }
 
     /**
-     * Single source of "today" for the trimester status lifecycle. Both the create-time
-     * status computation and the daily {@code syncStatuses()} job use this clock so they
-     * converge, and unit tests can inject a fixed clock for deterministic dates.
+     * Single source of "today" for the domain date lifecycle in Colombia time (UTC-5).
+     * Both status computation and daily sync jobs use this clock so they converge, and
+     * unit tests can inject a fixed clock for deterministic dates.
      *
-     * @return a clock in the system default zone.
+     * @return a clock anchored to {@code America/Bogota}.
      */
     @Bean
     public Clock clock() {
-        return Clock.systemDefaultZone();
+        return Clock.system(ZoneId.of("America/Bogota"));
     }
 
     @Bean

@@ -1,8 +1,5 @@
 package com.mycompany.senaattendance.web.rest;
 
-import static com.mycompany.senaattendance.domain.AuditLogAsserts.*;
-import static com.mycompany.senaattendance.web.rest.TestUtil.createUpdateProxyForBean;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -14,7 +11,6 @@ import com.mycompany.senaattendance.domain.Attendance;
 import com.mycompany.senaattendance.domain.AuditLog;
 import com.mycompany.senaattendance.domain.UserProfile;
 import com.mycompany.senaattendance.domain.enumeration.StateAttendance;
-import com.mycompany.senaattendance.domain.enumeration.StateAttendance;
 import com.mycompany.senaattendance.repository.AttendanceRepository;
 import com.mycompany.senaattendance.repository.AuditLogRepository;
 import com.mycompany.senaattendance.repository.UserProfileRepository;
@@ -23,7 +19,6 @@ import com.mycompany.senaattendance.service.AuditLogService;
 import com.mycompany.senaattendance.service.dto.AuditLogDTO;
 import com.mycompany.senaattendance.service.mapper.AuditLogMapper;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -41,7 +36,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Integration tests for the {@link AuditLogResource} REST controller.
+ * Integration tests for the read-only {@link AuditLogResource} REST controller.
  */
 @IntegrationTest
 @ExtendWith(MockitoExtension.class)
@@ -50,13 +45,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class AuditLogResourceIT {
 
     private static final StateAttendance DEFAULT_PREVIOUS_STATE = StateAttendance.PRESENTE;
-    private static final StateAttendance UPDATED_PREVIOUS_STATE = StateAttendance.FALLA;
-
-    private static final StateAttendance DEFAULT_NEW_STATE = StateAttendance.PRESENTE;
-    private static final StateAttendance UPDATED_NEW_STATE = StateAttendance.FALLA;
-
+    private static final StateAttendance DEFAULT_NEW_STATE = StateAttendance.FALLA;
     private static final Instant DEFAULT_EDIT_DATE = Instant.ofEpochMilli(0L);
-    private static final Instant UPDATED_EDIT_DATE = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 
     private static final String ENTITY_API_URL = "/api/audit-logs";
     private static final String ENTITY_API_URL_ID = ENTITY_API_URL + "/{id}";
@@ -89,49 +79,15 @@ class AuditLogResourceIT {
 
     private AuditLog insertedAuditLog;
 
-    /**
-     * Create an entity for this test.
-     *
-     * This is a static method, as tests for other entities might also need it,
-     * if they test an entity which requires the current entity.
-     */
     public static AuditLog createEntity() {
         AuditLog auditLog = new AuditLog().previousState(DEFAULT_PREVIOUS_STATE).newState(DEFAULT_NEW_STATE).editDate(DEFAULT_EDIT_DATE);
-        // Add required entity
-        UserProfile userProfile;
-        userProfile = UserProfileResourceIT.createEntity();
+        UserProfile userProfile = UserProfileResourceIT.createEntity();
         userProfile.setId("fixed-id-for-tests");
         auditLog.setModifiedBy(userProfile);
-        // Add required entity
-        Attendance attendance;
-        attendance = AttendanceResourceIT.createEntity();
+        Attendance attendance = AttendanceResourceIT.createEntity();
         attendance.setId("fixed-id-for-tests");
         auditLog.setAttendance(attendance);
         return auditLog;
-    }
-
-    /**
-     * Create an updated entity for this test.
-     *
-     * This is a static method, as tests for other entities might also need it,
-     * if they test an entity which requires the current entity.
-     */
-    public static AuditLog createUpdatedEntity() {
-        AuditLog updatedAuditLog = new AuditLog()
-            .previousState(UPDATED_PREVIOUS_STATE)
-            .newState(UPDATED_NEW_STATE)
-            .editDate(UPDATED_EDIT_DATE);
-        // Add required entity
-        UserProfile userProfile;
-        userProfile = UserProfileResourceIT.createUpdatedEntity();
-        userProfile.setId("fixed-id-for-tests");
-        updatedAuditLog.setModifiedBy(userProfile);
-        // Add required entity
-        Attendance attendance;
-        attendance = AttendanceResourceIT.createUpdatedEntity();
-        attendance.setId("fixed-id-for-tests");
-        updatedAuditLog.setAttendance(attendance);
-        return updatedAuditLog;
     }
 
     @BeforeEach
@@ -140,110 +96,19 @@ class AuditLogResourceIT {
     }
 
     @AfterEach
-    void cleanup() {
+    void cleanupTest() {
         if (insertedAuditLog != null) {
             auditLogRepository.delete(insertedAuditLog);
             insertedAuditLog = null;
         }
-        // Remove the related documents persisted for the PUT tests
         attendanceRepository.deleteAll();
         userProfileRepository.deleteAll();
     }
 
     @Test
-    void createAuditLog() throws Exception {
-        long databaseSizeBeforeCreate = getRepositoryCount();
-        // Create the AuditLog
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-        var returnedAuditLogDTO = om.readValue(
-            restAuditLogMockMvc
-                .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(auditLogDTO)))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString(),
-            AuditLogDTO.class
-        );
-
-        // Validate the AuditLog in the database
-        assertIncrementedRepositoryCount(databaseSizeBeforeCreate);
-        var returnedAuditLog = auditLogMapper.toEntity(returnedAuditLogDTO);
-        assertAuditLogUpdatableFieldsEquals(returnedAuditLog, getPersistedAuditLog(returnedAuditLog));
-
-        insertedAuditLog = returnedAuditLog;
-    }
-
-    @Test
-    void createAuditLogWithExistingId() throws Exception {
-        // Create the AuditLog with an existing ID
-        auditLog.setId("existing_id");
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        long databaseSizeBeforeCreate = getRepositoryCount();
-
-        // An entity with an existing ID cannot be created, so this API call must fail
-        restAuditLogMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(auditLogDTO)))
-            .andExpect(status().isBadRequest());
-
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeCreate);
-    }
-
-    @Test
-    void checkPreviousStateIsRequired() throws Exception {
-        long databaseSizeBeforeTest = getRepositoryCount();
-        // set the field null
-        auditLog.setPreviousState(null);
-
-        // Create the AuditLog, which fails.
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        restAuditLogMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(auditLogDTO)))
-            .andExpect(status().isBadRequest());
-
-        assertSameRepositoryCount(databaseSizeBeforeTest);
-    }
-
-    @Test
-    void checkNewStateIsRequired() throws Exception {
-        long databaseSizeBeforeTest = getRepositoryCount();
-        // set the field null
-        auditLog.setNewState(null);
-
-        // Create the AuditLog, which fails.
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        restAuditLogMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(auditLogDTO)))
-            .andExpect(status().isBadRequest());
-
-        assertSameRepositoryCount(databaseSizeBeforeTest);
-    }
-
-    @Test
-    void checkEditDateIsRequired() throws Exception {
-        long databaseSizeBeforeTest = getRepositoryCount();
-        // set the field null
-        auditLog.setEditDate(null);
-
-        // Create the AuditLog, which fails.
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        restAuditLogMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(auditLogDTO)))
-            .andExpect(status().isBadRequest());
-
-        assertSameRepositoryCount(databaseSizeBeforeTest);
-    }
-
-    @Test
     void getAllAuditLogs() throws Exception {
-        // Initialize the database
         insertedAuditLog = auditLogRepository.save(auditLog);
 
-        // Get all the auditLogList
         restAuditLogMockMvc
             .perform(get(ENTITY_API_URL + "?sort=id,desc"))
             .andExpect(status().isOk())
@@ -273,10 +138,8 @@ class AuditLogResourceIT {
 
     @Test
     void getAuditLog() throws Exception {
-        // Initialize the database
         insertedAuditLog = auditLogRepository.save(auditLog);
 
-        // Get the auditLog
         restAuditLogMockMvc
             .perform(get(ENTITY_API_URL_ID, auditLog.getId()))
             .andExpect(status().isOk())
@@ -289,230 +152,35 @@ class AuditLogResourceIT {
 
     @Test
     void getNonExistingAuditLog() throws Exception {
-        // Get the auditLog
         restAuditLogMockMvc.perform(get(ENTITY_API_URL_ID, Long.MAX_VALUE)).andExpect(status().isNotFound());
     }
 
-    @Test
-    void putExistingAuditLog() throws Exception {
-        // Persist the @DBRef targets so they resolve on reload
-        userProfileRepository.save(auditLog.getModifiedBy());
-        attendanceRepository.save(auditLog.getAttendance());
+    // -----------------------------------------------------------------
+    // Read-only contract & authorization: mutations return 405, non-admins 403
+    // -----------------------------------------------------------------
 
-        // Initialize the database
+    @Test
+    void writeMethodsReturnMethodNotAllowedForAdmin() throws Exception {
         insertedAuditLog = auditLogRepository.save(auditLog);
-
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-
-        // Update the auditLog
-        AuditLog updatedAuditLog = auditLogRepository.findById(auditLog.getId()).orElseThrow();
-        updatedAuditLog.previousState(UPDATED_PREVIOUS_STATE).newState(UPDATED_NEW_STATE).editDate(UPDATED_EDIT_DATE);
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(updatedAuditLog);
+        AuditLogDTO auditLogDTO = auditLogMapper.toDto(insertedAuditLog);
+        byte[] payload = om.writeValueAsBytes(auditLogDTO);
 
         restAuditLogMockMvc
-            .perform(
-                put(ENTITY_API_URL_ID, auditLogDTO.getId())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(om.writeValueAsBytes(auditLogDTO))
-            )
-            .andExpect(status().isOk());
-
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-        assertPersistedAuditLogToMatchAllProperties(updatedAuditLog);
-    }
-
-    @Test
-    void putNonExistingAuditLog() throws Exception {
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-        auditLog.setId(UUID.randomUUID().toString());
-
-        // Create the AuditLog
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
-        restAuditLogMockMvc
-            .perform(
-                put(ENTITY_API_URL_ID, auditLogDTO.getId())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(om.writeValueAsBytes(auditLogDTO))
-            )
-            .andExpect(status().isBadRequest());
-
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-    }
-
-    @Test
-    void putWithIdMismatchAuditLog() throws Exception {
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-        auditLog.setId(UUID.randomUUID().toString());
-
-        // Create the AuditLog
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
-        restAuditLogMockMvc
-            .perform(
-                put(ENTITY_API_URL_ID, UUID.randomUUID().toString())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(om.writeValueAsBytes(auditLogDTO))
-            )
-            .andExpect(status().isBadRequest());
-
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-    }
-
-    @Test
-    void putWithMissingIdPathParamAuditLog() throws Exception {
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-        auditLog.setId(UUID.randomUUID().toString());
-
-        // Create the AuditLog
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
-        restAuditLogMockMvc
-            .perform(put(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(auditLogDTO)))
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(payload))
             .andExpect(status().isMethodNotAllowed());
 
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-    }
-
-    @Test
-    void partialUpdateAuditLogWithPatch() throws Exception {
-        // Initialize the database
-        insertedAuditLog = auditLogRepository.save(auditLog);
-
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-
-        // Update the auditLog using partial update
-        AuditLog partialUpdatedAuditLog = new AuditLog();
-        partialUpdatedAuditLog.setId(auditLog.getId());
-
-        partialUpdatedAuditLog.editDate(UPDATED_EDIT_DATE);
-
         restAuditLogMockMvc
-            .perform(
-                patch(ENTITY_API_URL_ID, partialUpdatedAuditLog.getId())
-                    .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedAuditLog))
-            )
-            .andExpect(status().isOk());
-
-        // Validate the AuditLog in the database
-
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-        assertAuditLogUpdatableFieldsEquals(createUpdateProxyForBean(partialUpdatedAuditLog, auditLog), getPersistedAuditLog(auditLog));
-    }
-
-    @Test
-    void fullUpdateAuditLogWithPatch() throws Exception {
-        // Initialize the database
-        insertedAuditLog = auditLogRepository.save(auditLog);
-
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-
-        // Update the auditLog using partial update
-        AuditLog partialUpdatedAuditLog = new AuditLog();
-        partialUpdatedAuditLog.setId(auditLog.getId());
-
-        partialUpdatedAuditLog.previousState(UPDATED_PREVIOUS_STATE).newState(UPDATED_NEW_STATE).editDate(UPDATED_EDIT_DATE);
-
-        restAuditLogMockMvc
-            .perform(
-                patch(ENTITY_API_URL_ID, partialUpdatedAuditLog.getId())
-                    .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedAuditLog))
-            )
-            .andExpect(status().isOk());
-
-        // Validate the AuditLog in the database
-
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-        assertAuditLogUpdatableFieldsEquals(partialUpdatedAuditLog, getPersistedAuditLog(partialUpdatedAuditLog));
-    }
-
-    @Test
-    void patchNonExistingAuditLog() throws Exception {
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-        auditLog.setId(UUID.randomUUID().toString());
-
-        // Create the AuditLog
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
-        restAuditLogMockMvc
-            .perform(
-                patch(ENTITY_API_URL_ID, auditLogDTO.getId())
-                    .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(auditLogDTO))
-            )
-            .andExpect(status().isBadRequest());
-
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-    }
-
-    @Test
-    void patchWithIdMismatchAuditLog() throws Exception {
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-        auditLog.setId(UUID.randomUUID().toString());
-
-        // Create the AuditLog
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
-        restAuditLogMockMvc
-            .perform(
-                patch(ENTITY_API_URL_ID, UUID.randomUUID().toString())
-                    .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(auditLogDTO))
-            )
-            .andExpect(status().isBadRequest());
-
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-    }
-
-    @Test
-    void patchWithMissingIdPathParamAuditLog() throws Exception {
-        long databaseSizeBeforeUpdate = getRepositoryCount();
-        auditLog.setId(UUID.randomUUID().toString());
-
-        // Create the AuditLog
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
-        restAuditLogMockMvc
-            .perform(patch(ENTITY_API_URL).contentType("application/merge-patch+json").content(om.writeValueAsBytes(auditLogDTO)))
+            .perform(put(ENTITY_API_URL_ID, insertedAuditLog.getId()).contentType(MediaType.APPLICATION_JSON).content(payload))
             .andExpect(status().isMethodNotAllowed());
 
-        // Validate the AuditLog in the database
-        assertSameRepositoryCount(databaseSizeBeforeUpdate);
-    }
-
-    @Test
-    void deleteAuditLog() throws Exception {
-        // Initialize the database
-        insertedAuditLog = auditLogRepository.save(auditLog);
-
-        long databaseSizeBeforeDelete = getRepositoryCount();
-
-        // Delete the auditLog
         restAuditLogMockMvc
-            .perform(delete(ENTITY_API_URL_ID, auditLog.getId()).accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isNoContent());
+            .perform(patch(ENTITY_API_URL_ID, insertedAuditLog.getId()).contentType("application/merge-patch+json").content(payload))
+            .andExpect(status().isMethodNotAllowed());
 
-        // Validate the database contains one less item
-        assertDecrementedRepositoryCount(databaseSizeBeforeDelete);
+        restAuditLogMockMvc
+            .perform(delete(ENTITY_API_URL_ID, insertedAuditLog.getId()).accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isMethodNotAllowed());
     }
-
-    // -----------------------------------------------------------------
-    // Authorization: the whole CRUD is restricted to admins
-    // -----------------------------------------------------------------
 
     @Test
     @WithMockUser(authorities = AuthoritiesConstants.INSTRUCTOR)
@@ -530,73 +198,5 @@ class AuditLogResourceIT {
     @WithMockUser(authorities = AuthoritiesConstants.INSTRUCTOR)
     void getAuditLogAsInstructorReturnsForbidden() throws Exception {
         restAuditLogMockMvc.perform(get(ENTITY_API_URL_ID, UUID.randomUUID().toString())).andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(authorities = AuthoritiesConstants.INSTRUCTOR)
-    void createAuditLogAsInstructorReturnsForbidden() throws Exception {
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        restAuditLogMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(auditLogDTO)))
-            .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(authorities = AuthoritiesConstants.INSTRUCTOR)
-    void updateAuditLogAsInstructorReturnsForbidden() throws Exception {
-        AuditLogDTO auditLogDTO = auditLogMapper.toDto(auditLog);
-
-        restAuditLogMockMvc
-            .perform(
-                put(ENTITY_API_URL_ID, UUID.randomUUID().toString())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(om.writeValueAsBytes(auditLogDTO))
-            )
-            .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(authorities = AuthoritiesConstants.INSTRUCTOR)
-    void partialUpdateAuditLogAsInstructorReturnsForbidden() throws Exception {
-        restAuditLogMockMvc
-            .perform(patch(ENTITY_API_URL_ID, UUID.randomUUID().toString()).contentType("application/merge-patch+json").content("{}"))
-            .andExpect(status().isForbidden());
-    }
-
-    @Test
-    @WithMockUser(authorities = AuthoritiesConstants.INSTRUCTOR)
-    void deleteAuditLogAsInstructorReturnsForbidden() throws Exception {
-        restAuditLogMockMvc
-            .perform(delete(ENTITY_API_URL_ID, UUID.randomUUID().toString()).accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isForbidden());
-    }
-
-    protected long getRepositoryCount() {
-        return auditLogRepository.count();
-    }
-
-    protected void assertIncrementedRepositoryCount(long countBefore) {
-        assertThat(countBefore + 1).isEqualTo(getRepositoryCount());
-    }
-
-    protected void assertDecrementedRepositoryCount(long countBefore) {
-        assertThat(countBefore - 1).isEqualTo(getRepositoryCount());
-    }
-
-    protected void assertSameRepositoryCount(long countBefore) {
-        assertThat(countBefore).isEqualTo(getRepositoryCount());
-    }
-
-    protected AuditLog getPersistedAuditLog(AuditLog auditLog) {
-        return auditLogRepository.findById(auditLog.getId()).orElseThrow();
-    }
-
-    protected void assertPersistedAuditLogToMatchAllProperties(AuditLog expectedAuditLog) {
-        assertAuditLogAllPropertiesEquals(expectedAuditLog, getPersistedAuditLog(expectedAuditLog));
-    }
-
-    protected void assertPersistedAuditLogToMatchUpdatableProperties(AuditLog expectedAuditLog) {
-        assertAuditLogAllUpdatablePropertiesEquals(expectedAuditLog, getPersistedAuditLog(expectedAuditLog));
     }
 }

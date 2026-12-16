@@ -23,6 +23,8 @@ public final class SecurityUtils {
 
     public static final String USER_ID_CLAIM = "userId";
 
+    public static final String MUST_CHANGE_PASSWORD_CLAIM = "mustChangePassword";
+
     private SecurityUtils() {}
 
     /**

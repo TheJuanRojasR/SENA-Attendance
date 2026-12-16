@@ -2,6 +2,7 @@ package com.mycompany.senaattendance.web.rest;
 
 import static com.mycompany.senaattendance.security.SecurityUtils.AUTHORITIES_CLAIM;
 import static com.mycompany.senaattendance.security.SecurityUtils.JWT_ALGORITHM;
+import static com.mycompany.senaattendance.security.SecurityUtils.MUST_CHANGE_PASSWORD_CLAIM;
 import static com.mycompany.senaattendance.security.SecurityUtils.USER_ID_CLAIM;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -145,6 +146,9 @@ public class AuthenticateController {
             .claim(AUTHORITIES_CLAIM, authorities);
         if (authentication.getPrincipal() instanceof UserWithId user) {
             builder.claim(USER_ID_CLAIM, user.getId());
+            if (user.isMustChangePassword()) {
+                builder.claim(MUST_CHANGE_PASSWORD_CLAIM, true);
+            }
         }
 
         JwsHeader jwsHeader = JwsHeader.with(JWT_ALGORITHM).build();

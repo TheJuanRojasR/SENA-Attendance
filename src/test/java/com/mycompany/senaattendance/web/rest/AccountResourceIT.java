@@ -700,28 +700,8 @@ class AccountResourceIT {
     }
 
     @Test
-    void testActivateAccount() throws Exception {
-        final String activationKey = "some activation key";
-        User user = new User();
-        user.setLogin("activate-account");
-        user.setEmail("activate-account@example.com");
-        user.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
-        user.setActivated(false);
-        user.setActivationKey(activationKey);
-
-        userRepository.save(user);
-
-        restAccountMockMvc.perform(get("/api/activate?key={activationKey}", activationKey)).andExpect(status().isOk());
-
-        user = userRepository.findOneByLogin(user.getLogin()).orElse(null);
-        assertThat(user.isActivated()).isTrue();
-
-        userRepository.findOneByLogin("activate-account").ifPresent(userRepository::delete);
-    }
-
-    @Test
-    void testActivateAccountWithWrongKey() throws Exception {
-        restAccountMockMvc.perform(get("/api/activate?key=wrongActivationKey")).andExpect(status().isInternalServerError());
+    void testActivateAccountEndpointIsRemovedAndRequiresAuth() throws Exception {
+        restAccountMockMvc.perform(get("/api/activate?key=anyActivationKey")).andExpect(status().isUnauthorized());
     }
 
     @Test

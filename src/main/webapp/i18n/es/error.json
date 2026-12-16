@@ -92,6 +92,11 @@
     "invalidDecisionState": "La decisión solo puede ser Aprobar o Rechazar.",
     "rejectionReasonRequired": "Registra el motivo del rechazo.",
     "outOfTimeReasonRequired": "Esta justificación quedó fuera de tiempo: registra el motivo adicional para aprobarla.",
-    "alertAlreadyResolved": "La alerta fue resuelta automáticamente y no se puede atender."
+    "alertAlreadyResolved": "La alerta fue resuelta automáticamente y no se puede atender.",
+    "codeexists": "Ya existe un programa con este código.",
+    "initialsexists": "Ya existe un programa con estas iniciales.",
+    "nameexists": "Ya existe un programa con este nombre.",
+    "trimestersoutofrange": "La cantidad de trimestres debe estar entre 1 y 12.",
+    "mustchangepassword": "Debes cambiar tu contraseña temporal antes de continuar."
   }
 }

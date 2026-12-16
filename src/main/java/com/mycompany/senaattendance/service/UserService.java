@@ -37,7 +37,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -102,18 +101,6 @@ public class UserService {
         this.documentTypeRepository = documentTypeRepository;
         this.classSectionRepository = classSectionRepository;
         this.userProfileMapper = userProfileMapper;
-    }
-
-    public Optional<User> activateRegistration(String key) {
-        LOG.debug("Activating user for activation key {}", key);
-        return userRepository.findOneByActivationKey(key).map(user -> {
-            // activate given user for the registration key.
-            user.setActivated(true);
-            user.setActivationKey(null);
-            userRepository.save(user);
-            LOG.debug("Activated user: {}", user);
-            return user;
-        });
     }
 
     public User completePasswordReset(String newPassword, String key) {
@@ -783,21 +770,6 @@ public class UserService {
         return SecurityUtils.getCurrentUserLogin()
             .flatMap(userRepository::findOneByLogin)
             .flatMap(user -> userProfileRepository.findOneByUserId(user.getId()).map(userProfileMapper::toDto));
-    }
-
-    /**
-     * Not activated users should be automatically deleted after 3 days.
-     * <p>
-     * This is scheduled to get fired every day, at 01:00 (am).
-     */
-    @Scheduled(cron = "0 0 1 * * ?")
-    public void removeNotActivatedUsers() {
-        userRepository
-            .findAllByActivatedIsFalseAndActivationKeyIsNotNullAndCreatedDateBefore(Instant.now().minus(3, ChronoUnit.DAYS))
-            .forEach(user -> {
-                LOG.debug("Deleting not activated user {}", user.getLogin());
-                userRepository.delete(user);
-            });
     }
 
     /**

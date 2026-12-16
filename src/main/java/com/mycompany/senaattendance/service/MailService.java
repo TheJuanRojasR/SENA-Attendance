@@ -138,12 +138,6 @@ public class MailService {
         LOG.debug("Sent email to User '{}'", to);
     }
 
-    @Async
-    public void sendActivationEmail(User user) {
-        LOG.debug("Sending activation email to '{}'", user.getEmail());
-        sendEmailFromTemplateSync(user, "mail/activationEmail", "email.activation.title");
-    }
-
     /**
      * Sends the "creation" email synchronously and PROPAGATES {@link MailException}
      * (and any checked {@link MessagingException}) instead of swallowing it, so the

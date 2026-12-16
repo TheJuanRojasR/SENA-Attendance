@@ -544,19 +544,40 @@ class UserProfileResourceIT {
     }
 
     @Test
-    void deleteUserProfile() throws Exception {
+    void deleteUserProfileReturnsMethodNotAllowedAndKeepsEntity() throws Exception {
         // Initialize the database
         insertedUserProfile = userProfileRepository.save(userProfile);
 
         long databaseSizeBeforeDelete = getRepositoryCount();
 
-        // Delete the userProfile
+        // DELETE /api/user-profiles/{id} was removed (UC006: users/profiles are never deleted)
         restUserProfileMockMvc
             .perform(delete(ENTITY_API_URL_ID, userProfile.getId()).accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isNoContent());
+            .andExpect(status().isMethodNotAllowed());
 
-        // Validate the database contains one less item
-        assertDecrementedRepositoryCount(databaseSizeBeforeDelete);
+        // Validate the database retains the item
+        assertSameRepositoryCount(databaseSizeBeforeDelete);
+    }
+
+    @Test
+    @WithMockUser(authorities = AuthoritiesConstants.APPRENTICE)
+    void getAllUserProfilesAsApprenticeReturnsForbidden() throws Exception {
+        restUserProfileMockMvc.perform(get(ENTITY_API_URL)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(authorities = AuthoritiesConstants.INSTRUCTOR)
+    void getInstructorsAsInstructorReturnsForbidden() throws Exception {
+        restUserProfileMockMvc.perform(get(ENTITY_API_URL + "/instructors")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(authorities = AuthoritiesConstants.APPRENTICE)
+    void createUserProfileAsApprenticeReturnsForbidden() throws Exception {
+        UserProfileDTO userProfileDTO = userProfileMapper.toDto(userProfile);
+        restUserProfileMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(userProfileDTO)))
+            .andExpect(status().isForbidden());
     }
 
     protected long getRepositoryCount() {

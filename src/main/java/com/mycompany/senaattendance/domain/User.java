@@ -58,11 +58,6 @@ public class User extends AbstractAuditingEntity<String> implements Serializable
     private String imageUrl;
 
     @Size(max = 20)
-    @Field("activation_key")
-    @JsonIgnore
-    private String activationKey;
-
-    @Size(max = 20)
     @Field("reset_key")
     @JsonIgnore
     private String resetKey;
@@ -135,14 +130,6 @@ public class User extends AbstractAuditingEntity<String> implements Serializable
         this.mustChangePassword = mustChangePassword;
     }
 
-    public String getActivationKey() {
-        return activationKey;
-    }
-
-    public void setActivationKey(String activationKey) {
-        this.activationKey = activationKey;
-    }
-
     public String getResetKey() {
         return resetKey;
     }
@@ -202,7 +189,6 @@ public class User extends AbstractAuditingEntity<String> implements Serializable
             ", activated='" + activated + '\'' +
             ", mustChangePassword='" + mustChangePassword + '\'' +
             ", langKey='" + langKey + '\'' +
-            ", activationKey='" + activationKey + '\'' +
             "}";
     }
 }
