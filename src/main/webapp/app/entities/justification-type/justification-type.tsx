@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Table } from 'react-bootstrap';
-import { Translate, getSortState, ValidatedInput } from 'react-jhipster';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Translate, getSortState } from 'react-jhipster';
+import { useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { ActionIconGroup, ActionLink, EmptyState, EntityCard, FilterToolbar, PageHeader, StatusBadge } from 'app/shared/components';
 import { overrideSortStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC } from 'app/shared/util/pagination.constants';
 
-import { getEntities, getActiveEntities } from './justification-type.reducer';
+import { getActiveEntities, getEntities } from './justification-type.reducer';
 
 export const JustificationType = () => {
   const dispatch = useAppDispatch();
@@ -68,53 +69,35 @@ export const JustificationType = () => {
 
   return (
     <div>
-      <div className="entity-page-header">
-        <div>
-          <div className="breadcrumb-text">
-            INICIO <span className="separator">/</span> <span className="current">TIPOS DE JUSTIFICACIÓN</span>
-          </div>
-          <h2 id="justification-type-heading" data-cy="JustificationTypeHeading" className="page-title">
-            Gestión de Tipos de Justificación
-          </h2>
-          <p className="page-description">
-            Administre las categorías y motivos válidos para la justificación de inasistencias en los procesos de formación.
-          </p>
-        </div>
-        <div>
-          <Link
-            to="/justification-type/new"
-            className="btn btn-success fw-bold"
-            style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-          >
-            <FontAwesomeIcon icon="plus" className="me-2" />
-            Crear Nuevo Tipo
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        section="TIPOS DE JUSTIFICACIÓN"
+        title="Gestión de Tipos de Justificación"
+        description="Administre las categorías y motivos válidos para la justificación de inasistencias en los procesos de formación."
+        headingId="justification-type-heading"
+        headingDataCy="JustificationTypeHeading"
+        createTo="/justification-type/new"
+        createLabel="Crear Nuevo Tipo"
+      />
 
-      <div className="entity-card">
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-3">
-          <div className="search-input-wrapper w-100">
-            <FontAwesomeIcon icon="search" />
-            <ValidatedInput name="search" placeholder="Buscar por nombre..." value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
-          <div className="d-flex align-items-center w-100 w-md-auto">
-            <span className="me-2 text-muted fw-bold" style={{ fontSize: '0.85rem' }}>
-              ESTADO:
-            </span>
-            <ValidatedInput
-              type="select"
-              name="state"
-              className="w-100 mb-0"
-              value={stateFilter}
-              onChange={e => setStateFilter(e.target.value)}
-            >
-              <option value="ALL">Todos</option>
-              <option value="ACTIVE">Activos</option>
-              <option value="INACTIVE">Inactivos</option>
-            </ValidatedInput>
-          </div>
-        </div>
+      <EntityCard>
+        <FilterToolbar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Buscar por nombre..."
+          searchAriaLabel="Buscar tipos de justificación"
+        >
+          <span className="filter-toolbar-label">Estado:</span>
+          <select
+            className="form-select filter-toolbar-select"
+            aria-label="Filtrar tipos de justificación por estado"
+            value={stateFilter}
+            onChange={e => setStateFilter(e.target.value)}
+          >
+            <option value="ALL">Todos</option>
+            <option value="ACTIVE">Activos</option>
+            <option value="INACTIVE">Inactivos</option>
+          </select>
+        </FilterToolbar>
 
         <div className="table-responsive">
           {filteredJustificationTypeList?.length > 0 ? (
@@ -137,27 +120,23 @@ export const JustificationType = () => {
                 {filteredJustificationTypeList.map(justificationType => (
                   <tr key={`entity-${justificationType.id}`} data-cy="entityTable">
                     <td className="fw-bold">{justificationType.name}</td>
-                    <td>{justificationType.limitPerTrimester}</td>
+                    <td className="tabular-nums">{justificationType.limitPerTrimester}</td>
                     <td>
-                      {justificationType.status === 'ACTIVO' ? (
-                        <span className="badge-status active">
-                          <span className="dot"></span> Activo
-                        </span>
-                      ) : (
-                        <span className="badge-status inactive">
-                          <span className="dot"></span> Inactivo
-                        </span>
-                      )}
+                      <StatusBadge
+                        variant={justificationType.status === 'ACTIVO' ? 'active' : 'inactive'}
+                        label={justificationType.status === 'ACTIVO' ? 'Activo' : 'Inactivo'}
+                      />
                     </td>
                     <td className="text-end">
-                      <div className="action-icons">
-                        <Link to={`/justification-type/${justificationType.id}/edit`} title="Editar">
-                          <FontAwesomeIcon icon="pencil-alt" />
-                        </Link>
-                        <Link to={`/justification-type/${justificationType.id}/delete`} className="delete" title="Eliminar">
-                          <FontAwesomeIcon icon="trash" />
-                        </Link>
-                      </div>
+                      <ActionIconGroup>
+                        <ActionLink to={`/justification-type/${justificationType.id}/edit`} icon="pencil-alt" title="Editar" />
+                        <ActionLink
+                          to={`/justification-type/${justificationType.id}/delete`}
+                          icon="trash"
+                          variant="delete"
+                          title="Eliminar"
+                        />
+                      </ActionIconGroup>
                     </td>
                   </tr>
                 ))}
@@ -165,13 +144,13 @@ export const JustificationType = () => {
             </Table>
           ) : (
             !loading && (
-              <div className="alert alert-success">
-                <Translate contentKey="senaAttendanceApp.justificationType.home.notFound">No Justification Types found</Translate>
-              </div>
+              <EmptyState
+                message={<Translate contentKey="senaAttendanceApp.justificationType.home.notFound">No Justification Types found</Translate>}
+              />
             )
           )}
         </div>
-      </div>
+      </EntityCard>
     </div>
   );
 };

@@ -1,16 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, Translate, ValidatedInput, getPaginationState } from 'react-jhipster';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Translate, getPaginationState } from 'react-jhipster';
+import { useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import {
+  ActionIconGroup,
+  ActionLink,
+  EmptyState,
+  EntityCard,
+  EntityPagination,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+} from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
-import { getEntities, getActiveEntities } from './modality.reducer';
+import { getActiveEntities, getEntities } from './modality.reducer';
 
 export const Modality = () => {
   const dispatch = useAppDispatch();
@@ -100,54 +110,35 @@ export const Modality = () => {
 
   return (
     <div>
-      <div className="entity-page-header">
-        <div>
-          <div className="breadcrumb-text">
-            INICIO <span className="separator">/</span> <span className="current">MODALIDADES</span>
-          </div>
-          <h2 id="modality-heading" data-cy="ModalityHeading" className="page-title">
-            Gestión de Modalidades
-          </h2>
-          <p className="page-description">
-            Administre los tipos y modalidades de formacion ofertadas en el centro institucional (Presencial, Virtual, Mixta, etc.).
-            Configure disponibilidad y estados.
-          </p>
-        </div>
-        <div>
-          <Link
-            to="/modality/new"
-            className="btn btn-success fw-bold"
-            style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-          >
-            <FontAwesomeIcon icon="plus" className="me-2" />
-            Crear Nueva Modalidad
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        section="MODALIDADES"
+        title="Gestión de Modalidades"
+        description="Administre los tipos y modalidades de formación ofertadas en el centro institucional (Presencial, Virtual, Mixta, etc.). Configure disponibilidad y estados."
+        headingId="modality-heading"
+        headingDataCy="ModalityHeading"
+        createTo="/modality/new"
+        createLabel="Crear Nueva Modalidad"
+      />
 
-      <div className="entity-card">
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-3">
-          <div className="search-input-wrapper w-100">
-            <FontAwesomeIcon icon="search" />
-            <ValidatedInput name="search" placeholder="Buscar por nombre..." value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
-          <div className="d-flex align-items-center w-100 w-md-auto">
-            <span className="me-2 text-muted fw-bold" style={{ fontSize: '0.85rem' }}>
-              ESTADO:
-            </span>
-            <ValidatedInput
-              type="select"
-              name="state"
-              className="w-100 mb-0"
-              value={stateFilter}
-              onChange={e => setStateFilter(e.target.value)}
-            >
-              <option value="ALL">Todas las modalidades</option>
-              <option value="ACTIVE">Activas</option>
-              <option value="INACTIVE">Inactivas</option>
-            </ValidatedInput>
-          </div>
-        </div>
+      <EntityCard>
+        <FilterToolbar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Buscar por nombre..."
+          searchAriaLabel="Buscar modalidades"
+        >
+          <span className="filter-toolbar-label">Estado:</span>
+          <select
+            className="form-select filter-toolbar-select"
+            aria-label="Filtrar modalidades por estado"
+            value={stateFilter}
+            onChange={e => setStateFilter(e.target.value)}
+          >
+            <option value="ALL">Todas las modalidades</option>
+            <option value="ACTIVE">Activas</option>
+            <option value="INACTIVE">Inactivas</option>
+          </select>
+        </FilterToolbar>
 
         <div className="table-responsive">
           {filteredModalityList?.length > 0 ? (
@@ -168,25 +159,13 @@ export const Modality = () => {
                   <tr key={`entity-${modality.id}`} data-cy="entityTable">
                     <td className="fw-bold">{modality.name}</td>
                     <td>
-                      {modality.isActive ? (
-                        <span className="badge-status active">
-                          <span className="dot"></span> Activo
-                        </span>
-                      ) : (
-                        <span className="badge-status inactive">
-                          <span className="dot"></span> Inactivo
-                        </span>
-                      )}
+                      <StatusBadge variant={modality.isActive ? 'active' : 'inactive'} label={modality.isActive ? 'Activo' : 'Inactivo'} />
                     </td>
                     <td className="text-end">
-                      <div className="action-icons">
-                        <Link to={`/modality/${modality.id}/edit`} title="Editar">
-                          <FontAwesomeIcon icon="pencil-alt" />
-                        </Link>
-                        <Link to={`/modality/${modality.id}/delete`} className="delete" title="Eliminar">
-                          <FontAwesomeIcon icon="trash" />
-                        </Link>
-                      </div>
+                      <ActionIconGroup>
+                        <ActionLink to={`/modality/${modality.id}/edit`} icon="pencil-alt" title="Editar" />
+                        <ActionLink to={`/modality/${modality.id}/delete`} icon="trash" variant="delete" title="Eliminar" />
+                      </ActionIconGroup>
                     </td>
                   </tr>
                 ))}
@@ -194,31 +173,19 @@ export const Modality = () => {
             </Table>
           ) : (
             !loading && (
-              <div className="alert alert-success">
-                <Translate contentKey="senaAttendanceApp.modality.home.notFound">No Modalities found</Translate>
-              </div>
+              <EmptyState message={<Translate contentKey="senaAttendanceApp.modality.home.notFound">No Modalities found</Translate>} />
             )
           )}
         </div>
-      </div>
-      {totalItems && stateFilter !== 'ACTIVE' ? (
-        <div className={filteredModalityList && filteredModalityList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
-              activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
-              totalItems={totalItems}
-            />
-          </div>
-        </div>
-      ) : (
-        ''
-      )}
+
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={stateFilter !== 'ACTIVE' && Boolean(filteredModalityList && filteredModalityList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };

@@ -1,16 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, getPaginationState } from 'react-jhipster';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { getPaginationState } from 'react-jhipster';
+import { useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import {
+  ActionButton,
+  ActionIconGroup,
+  ActionLink,
+  EmptyState,
+  EntityCard,
+  EntityPagination,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+} from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
-import { getEntities, getActiveEntities } from './document-type.reducer';
+import { getActiveEntities, getEntities, partialUpdateEntity } from './document-type.reducer';
 
 export const DocumentType = () => {
   const dispatch = useAppDispatch();
@@ -28,10 +39,16 @@ export const DocumentType = () => {
   const loading = useAppSelector(state => state.documentType.loading);
   const totalItems = useAppSelector(state => state.documentType.totalItems);
 
-  // GET /api/document-types no admite búsqueda por servidor: el nombre se filtra sobre la
+  // GET /api/document-types no admite búsqueda por servidor: el filtro se aplica sobre la
   // página actual, ya cargada y paginada de verdad (page/size/sort van al backend).
+  const normalizedSearch = search.trim().toLowerCase();
   const filteredDocumentTypeList = documentTypeList
-    ?.filter(documentType => documentType.name?.toLowerCase().includes(search.trim().toLowerCase()))
+    ?.filter(
+      documentType =>
+        !normalizedSearch ||
+        documentType.name?.toLowerCase().includes(normalizedSearch) ||
+        documentType.initials?.toLowerCase().includes(normalizedSearch),
+    )
     .filter(documentType => (stateFilter === 'INACTIVE' ? !documentType.isActive : true));
 
   const getAllEntities = () => {
@@ -100,64 +117,36 @@ export const DocumentType = () => {
 
   return (
     <div>
-      {/* 1. HEADER REUTILIZABLE */}
-      <div className="entity-page-header">
-        <div>
-          <div className="breadcrumb-text">
-            INICIO <span className="separator">/</span> <span className="current">TIPOS DE DOCUMENTO</span>
-          </div>
-          <h2 id="document-type-heading" data-cy="DocumentTypeHeading" className="page-title">
-            Gestión de Tipos de Documento
-          </h2>
-          <p className="page-description">
-            Administre los tipos de documento válidos para la identificación y registro institucional de usuarios, instructores y aprendices
-            en la plataforma SENA.
-          </p>
-        </div>
-        <div>
-          <Link
-            to="/document-type/new"
-            className="btn btn-success fw-bold"
-            style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
+      <PageHeader
+        section="TIPOS DE DOCUMENTO"
+        title="Gestión de Tipos de Documento"
+        description="Administre los tipos de documento válidos para la identificación y registro institucional de usuarios, instructores y aprendices en la plataforma SENA."
+        headingId="document-type-heading"
+        headingDataCy="DocumentTypeHeading"
+        createTo="/document-type/new"
+        createLabel="Crear Nuevo Tipo de Documento"
+      />
+
+      <EntityCard>
+        <FilterToolbar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Buscar por nombre o iniciales de documento..."
+          searchAriaLabel="Buscar tipos de documento"
+        >
+          <span className="filter-toolbar-label">Estado:</span>
+          <select
+            className="form-select filter-toolbar-select"
+            aria-label="Filtrar tipos de documento por estado"
+            value={stateFilter}
+            onChange={e => setStateFilter(e.target.value)}
           >
-            <FontAwesomeIcon icon="plus" className="me-2" />
-            Crear Nuevo Tipo de Documento
-          </Link>
-        </div>
-      </div>
+            <option value="ALL">Todos los estados</option>
+            <option value="ACTIVE">Activos</option>
+            <option value="INACTIVE">Inactivos</option>
+          </select>
+        </FilterToolbar>
 
-      {/* 2. CONTENEDOR CARD Y TABLA */}
-      <div className="entity-card">
-        {/* Barra de Herramientas (Buscador y Filtro) */}
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-3">
-          <div className="search-input-wrapper">
-            <FontAwesomeIcon icon="search" />
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Buscar por nombre o iniciales de documento..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="d-flex align-items-center">
-            <span className="me-2 text-muted fw-bold" style={{ fontSize: '0.80rem', letterSpacing: '0.5px' }}>
-              ESTADO:
-            </span>
-            <select
-              className="form-control"
-              style={{ width: 'auto', borderRadius: '8px', height: '42px' }}
-              value={stateFilter}
-              onChange={e => setStateFilter(e.target.value)}
-            >
-              <option value="ALL">Todos los estados</option>
-              <option value="ACTIVE">Activos</option>
-              <option value="INACTIVE">Inactivos</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Tabla */}
         <div className="table-responsive">
           {filteredDocumentTypeList && filteredDocumentTypeList.length > 0 ? (
             <Table className="custom-table" hover>
@@ -183,80 +172,45 @@ export const DocumentType = () => {
                       <span className="badge-initials">{documentType.initials}</span>
                     </td>
                     <td className="text-center">
-                      {documentType.isActive ? (
-                        <span className="badge-status active">
-                          <span className="dot"></span> Activo
-                        </span>
-                      ) : (
-                        <span className="badge-status inactive">
-                          <span className="dot"></span> Inactivo
-                        </span>
-                      )}
+                      <StatusBadge
+                        variant={documentType.isActive ? 'active' : 'inactive'}
+                        label={documentType.isActive ? 'Activo' : 'Inactivo'}
+                      />
                     </td>
                     <td>
-                      <div className="action-icons">
-                        <Link to={`/document-type/${documentType.id}/edit`} title="Editar">
-                          <FontAwesomeIcon icon="pencil-alt" />
-                        </Link>
-                        {/* Botón de apagar/encender */}
-                        <button className="power" title={documentType.isActive ? 'Desactivar' : 'Activar'}>
-                          <FontAwesomeIcon icon="power-off" />
-                        </button>
-                        <Link to={`/document-type/${documentType.id}/delete`} className="delete" title="Eliminar">
-                          <FontAwesomeIcon icon="trash" />
-                        </Link>
-                      </div>
+                      <ActionIconGroup>
+                        <ActionLink to={`/document-type/${documentType.id}/edit`} icon="pencil-alt" title="Editar" />
+                        <ActionButton
+                          icon="power-off"
+                          variant="power"
+                          title={documentType.isActive ? 'Desactivar' : 'Activar'}
+                          onClick={() => dispatch(partialUpdateEntity({ id: documentType.id, isActive: !documentType.isActive }))}
+                        />
+                        <ActionLink to={`/document-type/${documentType.id}/delete`} icon="trash" variant="delete" title="Eliminar" />
+                      </ActionIconGroup>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </Table>
           ) : (
-            !loading && <div className="alert alert-warning mt-4">No se encontraron Tipos de Documento</div>
+            !loading && (
+              <EmptyState
+                message="No se encontraron Tipos de Documento"
+                description="Ajusta el criterio de búsqueda o crea un nuevo tipo de documento."
+              />
+            )
           )}
         </div>
 
-        {/* Footer (Paginador Visual) */}
-        <div className="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-          <span className="text-muted" style={{ fontSize: '0.85rem' }}>
-            Mostrando 1 a {filteredDocumentTypeList?.length || 0} de {filteredDocumentTypeList?.length || 0} registros
-          </span>
-          <ul className="pagination mb-0" style={{ gap: '5px' }}>
-            <li className="page-item disabled">
-              <span className="page-link border-0 text-muted">&lt;</span>
-            </li>
-            <li className="page-item active">
-              <span
-                className="page-link"
-                style={{ backgroundColor: '#fff', color: '#2e7d32', borderColor: '#43a047', borderRadius: '4px', fontWeight: 'bold' }}
-              >
-                1
-              </span>
-            </li>
-            <li className="page-item disabled">
-              <span className="page-link border-0 text-muted">&gt;</span>
-            </li>
-          </ul>
-        </div>
-      </div>
-      {totalItems && stateFilter !== 'ACTIVE' ? (
-        <div className={filteredDocumentTypeList && filteredDocumentTypeList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
-              activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
-              totalItems={totalItems}
-            />
-          </div>
-        </div>
-      ) : (
-        ''
-      )}
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={stateFilter !== 'ACTIVE' && Boolean(filteredDocumentTypeList && filteredDocumentTypeList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };

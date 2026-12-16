@@ -1,13 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, TextFormat, Translate, getPaginationState, ValidatedInput } from 'react-jhipster';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { TextFormat, Translate, getPaginationState } from 'react-jhipster';
+import { useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { APP_LOCAL_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import {
+  ActionIconGroup,
+  ActionLink,
+  EmptyState,
+  EntityCard,
+  EntityPagination,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+} from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
@@ -120,60 +130,36 @@ export const Trimester = () => {
 
   return (
     <div>
-      <div className="entity-page-header">
-        <div>
-          <div className="breadcrumb-text">
-            INICIO <span className="separator">/</span> <span className="current">TRIMESTRES</span>
-          </div>
-          <h2 id="trimester-heading" data-cy="TrimesterHeading" className="page-title">
-            Gestión de Trimestres
-          </h2>
-          <p className="page-description">
-            Administre y programe los trimestres académicos, rangos de fechas lectivas y estado operativo para la formacion institucional
-            SENA.
-          </p>
-        </div>
-        <div>
-          <Link
-            to="/trimester/new"
-            className="btn btn-success fw-bold"
-            style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-          >
-            <FontAwesomeIcon icon="plus" className="me-2" />
-            Crear Nuevo Trimestre
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        section="TRIMESTRES"
+        title="Gestión de Trimestres"
+        description="Administre y programe los trimestres académicos, rangos de fechas lectivas y estado operativo para la formación institucional SENA."
+        headingId="trimester-heading"
+        headingDataCy="TrimesterHeading"
+        createTo="/trimester/new"
+        createLabel="Crear Nuevo Trimestre"
+      />
 
-      <div className="entity-card">
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-3">
-          <div className="search-input-wrapper w-100">
-            <FontAwesomeIcon icon="search" />
-            <ValidatedInput
-              name="search"
-              placeholder="Buscar por nombre o año..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="d-flex align-items-center w-100 w-md-auto">
-            <span className="me-2 text-muted fw-bold" style={{ fontSize: '0.85rem' }}>
-              ESTADO:
-            </span>
-            <ValidatedInput
-              type="select"
-              name="state"
-              className="w-100 mb-0"
-              value={stateFilter}
-              onChange={e => setStateFilter(e.target.value)}
-            >
-              <option value="ALL">Todos los trimestres</option>
-              <option value="FUTURO">Futuros</option>
-              <option value="ACTIVO">Activos</option>
-              <option value="CERRADO">Cerrados</option>
-            </ValidatedInput>
-          </div>
-        </div>
+      <EntityCard>
+        <FilterToolbar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Buscar por nombre o año..."
+          searchAriaLabel="Buscar trimestres"
+        >
+          <span className="filter-toolbar-label">Estado:</span>
+          <select
+            className="form-select filter-toolbar-select"
+            aria-label="Filtrar trimestres por estado"
+            value={stateFilter}
+            onChange={e => setStateFilter(e.target.value)}
+          >
+            <option value="ALL">Todos los trimestres</option>
+            <option value="FUTURO">Futuros</option>
+            <option value="ACTIVO">Activos</option>
+            <option value="CERRADO">Cerrados</option>
+          </select>
+        </FilterToolbar>
 
         <div className="table-responsive">
           {trimesterList?.length > 0 ? (
@@ -199,43 +185,35 @@ export const Trimester = () => {
                 {trimesterList.map(trimester => (
                   <tr key={`entity-${trimester.id}`} data-cy="entityTable">
                     <td className="fw-bold">{trimester.name}</td>
-                    <td>
+                    <td className="tabular-nums">
                       {trimester.startDate ? <TextFormat type="date" value={trimester.startDate} format={APP_LOCAL_DATE_FORMAT} /> : null}
                     </td>
-                    <td>
+                    <td className="tabular-nums">
                       {trimester.endDate ? <TextFormat type="date" value={trimester.endDate} format={APP_LOCAL_DATE_FORMAT} /> : null}
                     </td>
                     <td>
                       {trimester.status === 'ACTIVO' ? (
-                        <span className="badge-status active">
-                          <span className="dot"></span> Activo
-                        </span>
+                        <StatusBadge variant="active" label="Activo" />
                       ) : trimester.status === 'FUTURO' ? (
-                        <span className="badge-status pending">
-                          <span className="dot" style={{ backgroundColor: '#ffb74d' }}></span> Futuro
-                        </span>
+                        <StatusBadge variant="pending" label="Futuro" />
                       ) : (
-                        <span className="badge-status inactive">
-                          <span className="dot"></span> Cerrado
-                        </span>
+                        <StatusBadge variant="inactive" label="Cerrado" />
                       )}
                     </td>
                     <td className="text-end">
-                      <div className="action-icons">
-                        <Link
+                      <ActionIconGroup>
+                        <ActionLink
                           to={`/trimester/${trimester.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
+                          icon="pencil-alt"
                           title="Editar"
-                        >
-                          <FontAwesomeIcon icon="pencil-alt" />
-                        </Link>
-                        <Link
+                        />
+                        <ActionLink
                           to={`/trimester/${trimester.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
-                          className="delete"
+                          icon="trash"
+                          variant="delete"
                           title="Eliminar"
-                        >
-                          <FontAwesomeIcon icon="trash" />
-                        </Link>
-                      </div>
+                        />
+                      </ActionIconGroup>
                     </td>
                   </tr>
                 ))}
@@ -243,31 +221,19 @@ export const Trimester = () => {
             </Table>
           ) : (
             !loading && (
-              <div className="alert alert-success">
-                <Translate contentKey="senaAttendanceApp.trimester.home.notFound">No Trimesters found</Translate>
-              </div>
+              <EmptyState message={<Translate contentKey="senaAttendanceApp.trimester.home.notFound">No Trimesters found</Translate>} />
             )
           )}
         </div>
-        {totalItems ? (
-          <div className={trimesterList && trimesterList.length > 0 ? '' : 'd-none'}>
-            <div className="justify-content-center d-flex mt-4 mb-2 text-muted" style={{ fontSize: '0.85rem' }}>
-              <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-            </div>
-            <div className="justify-content-center d-flex">
-              <JhiPagination
-                activePage={paginationState.activePage}
-                onSelect={handlePagination}
-                maxButtons={5}
-                itemsPerPage={paginationState.itemsPerPage}
-                totalItems={totalItems}
-              />
-            </div>
-          </div>
-        ) : (
-          ''
-        )}
-      </div>
+
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={Boolean(trimesterList && trimesterList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };
