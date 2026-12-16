@@ -174,16 +174,19 @@ public class JustificationServiceImpl implements JustificationService {
         LOG.debug("Request to update Justification : {}", justificationDTO);
         validateOwnedJustification(justificationDTO.getId());
         validateStudentIsCurrentApprentice(justificationDTO.getStudent());
+        List<ClassSection> requestedSections = requestedClassSections(justificationDTO);
         Justification justification = justificationMapper.toEntity(justificationDTO);
 
         Optional<Justification> optionalJustification = justificationRepository.findById(justification.getId());
+        boolean pending = false;
         if (optionalJustification.isPresent()) {
             Justification existingJustification = optionalJustification.get();
             validateNotProcessed(existingJustification);
             justification.setCreatedBy(existingJustification.getCreatedBy());
             justification.setCreatedDate(existingJustification.getCreatedDate());
             justification.setDetailses(existingJustification.getDetailses());
-            if (isPending(existingJustification.getId())) {
+            pending = isPending(existingJustification.getId());
+            if (pending) {
                 JustificationRequest request = new JustificationRequest(
                     studentIdOf(justificationDTO),
                     justificationTypeIdOf(justificationDTO),
@@ -207,25 +210,33 @@ public class JustificationServiceImpl implements JustificationService {
         }
 
         justification = justificationRepository.save(justification);
+        if (pending) {
+            justification = syncPendingPartsIfSectionsChanged(justification, requestedSections);
+        }
         return justificationMapper.toDto(justification);
     }
 
     @Override
     public Optional<JustificationDTO> partialUpdate(JustificationDTO justificationDTO) {
         LOG.debug("Request to partially update Justification : {}", justificationDTO);
+        List<ClassSection> requestedSections = requestedClassSections(justificationDTO);
 
         return justificationRepository
             .findById(justificationDTO.getId())
             .map(existingJustification -> {
                 validateOwnership(existingJustification);
                 validateNotProcessed(existingJustification);
+                Set<JustificationDetails> existingDetailses = existingJustification.getDetailses();
                 // The deadline mark is server-owned: a client patch never sets it directly.
                 justificationDTO.setOnTime(null);
                 justificationMapper.partialUpdate(existingJustification, justificationDTO);
+                // Keep persisted @DBRef details intact until we explicitly sync changed sections.
+                existingJustification.setDetailses(existingDetailses);
                 validateProfileIsCurrentApprentice(
                     existingJustification.getStudent() == null ? null : existingJustification.getStudent().getId()
                 );
-                if (isPending(existingJustification.getId())) {
+                boolean pending = isPending(existingJustification.getId());
+                if (pending) {
                     JustificationRequest request = new JustificationRequest(
                         existingJustification.getStudent() == null ? null : existingJustification.getStudent().getId(),
                         justificationTypeIdOf(existingJustification),
@@ -239,9 +250,9 @@ public class JustificationServiceImpl implements JustificationService {
                     existingJustification.setOnTime(applyCreationRules(request));
                 }
 
-                return existingJustification;
+                Justification saved = justificationRepository.save(existingJustification);
+                return pending ? syncPendingPartsIfSectionsChanged(saved, requestedSections) : saved;
             })
-            .map(justificationRepository::save)
             .map(justificationMapper::toDto);
     }
 
@@ -453,9 +464,36 @@ public class JustificationServiceImpl implements JustificationService {
             justificationType.getId(),
             request.excludedJustificationId()
         );
-        long remaining = Math.max(0, limit - alreadyCovered.size());
-        Set<LocalDate> total = new HashSet<>(alreadyCovered);
-        total.addAll(requestedDates);
+        List<Trimester> trimesters = requestedDates
+            .stream()
+            .map(trimesterRepository::findAllContaining)
+            .flatMap(List::stream)
+            .filter(t -> t.getId() != null && t.getStartDate() != null && t.getEndDate() != null)
+            .collect(Collectors.toMap(Trimester::getId, Function.identity(), (first, second) -> first))
+            .values()
+            .stream()
+            .toList();
+        if (trimesters.isEmpty()) {
+            checkQuotaWindow(limit, alreadyCovered, requestedDates);
+            return;
+        }
+        for (Trimester trimester : trimesters) {
+            Set<LocalDate> requestedInTrimester = requestedDates
+                .stream()
+                .filter(date -> !date.isBefore(trimester.getStartDate()) && !date.isAfter(trimester.getEndDate()))
+                .collect(Collectors.toSet());
+            Set<LocalDate> coveredInTrimester = alreadyCovered
+                .stream()
+                .filter(date -> !date.isBefore(trimester.getStartDate()) && !date.isAfter(trimester.getEndDate()))
+                .collect(Collectors.toSet());
+            checkQuotaWindow(limit, coveredInTrimester, requestedInTrimester);
+        }
+    }
+
+    private static void checkQuotaWindow(int limit, Set<LocalDate> covered, Set<LocalDate> requested) {
+        long remaining = Math.max(0, limit - covered.size());
+        Set<LocalDate> total = new HashSet<>(covered);
+        total.addAll(requested);
         if (total.size() > limit) {
             String message =
                 "Ya alcanzaste el límite de días para este tipo de justificación en el trimestre. Te quedan " +
@@ -694,6 +732,32 @@ public class JustificationServiceImpl implements JustificationService {
             .filter(Objects::nonNull)
             .distinct()
             .toList();
+    }
+
+    private Justification syncPendingPartsIfSectionsChanged(Justification justification, List<ClassSection> requestedSections) {
+        if (requestedSections.isEmpty() || justification.getId() == null) {
+            return justification;
+        }
+        List<JustificationDetails> existingParts = partsOf(justification.getId());
+        Set<String> currentSectionIds = existingParts
+            .stream()
+            .map(JustificationDetails::getClassSection)
+            .filter(Objects::nonNull)
+            .map(ClassSection::getId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Set<String> requestedSectionIds = requestedSections
+            .stream()
+            .map(ClassSection::getId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        if (currentSectionIds.equals(requestedSectionIds)) {
+            return justification;
+        }
+        justificationDetailsRepository.deleteAll(existingParts);
+        Set<JustificationDetails> newParts = persistParts(requestedSections, justification);
+        justification.setDetailses(newParts);
+        return justificationRepository.save(justification);
     }
 
     /**

@@ -51,6 +51,10 @@ public class JustificationDetailsDTO implements Serializable {
      */
     private Boolean lateDecision;
 
+    private String decidedBy;
+
+    private Boolean responseOverdue;
+
     @NotNull
     private ClassSectionDTO classSection;
 
@@ -135,6 +139,22 @@ public class JustificationDetailsDTO implements Serializable {
 
     public void setLateDecision(Boolean lateDecision) {
         this.lateDecision = lateDecision;
+    }
+
+    public String getDecidedBy() {
+        return decidedBy;
+    }
+
+    public void setDecidedBy(String decidedBy) {
+        this.decidedBy = decidedBy;
+    }
+
+    public Boolean getResponseOverdue() {
+        return responseOverdue;
+    }
+
+    public void setResponseOverdue(Boolean responseOverdue) {
+        this.responseOverdue = responseOverdue;
     }
 
     public ClassSectionDTO getClassSection() {

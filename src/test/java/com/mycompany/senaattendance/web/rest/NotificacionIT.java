@@ -90,8 +90,10 @@ class NotificacionIT {
 
     private static final String PENDING_MESSAGE = "Tu justificación quedó registrada y está pendiente de revisión.";
     private static final String CANCELLED_MESSAGE = "Tu justificación fue cancelada.";
-    private static final String REJECTED_MESSAGE = "Tu justificación fue rechazada.";
+    private static final String REJECTED_MESSAGE = "Tu justificación fue rechazada. Motivo: Soporte no legible";
     private static final String INSTRUCTOR_MESSAGE = "Recibiste una nueva justificación pendiente de revisión en una de tus materias.";
+    private static final String INSTRUCTOR_CORRECTION_MESSAGE =
+        "Un aprendiz subsanó una justificación rechazada en una de tus materias y quedó pendiente de revisión.";
 
     private static final byte[] EVIDENCE = new byte[] { 1, 2, 3 };
 
@@ -370,6 +372,34 @@ class NotificacionIT {
             assertThat(notification.getReferenceType()).isEqualTo("JUSTIFICATION");
             assertThat(notification.getReferenceId()).isEqualTo(created.getId());
         });
+    }
+
+    @Test
+    void correctRejectedPartNotifiesAssignedInstructor() throws Exception {
+        persistJustificationFixture();
+        JustificationDTO created = createJustificationViaApi();
+        JustificationDetails part = partOf(created.getId());
+
+        restUserMockMvc
+            .perform(
+                patch("/api/justification-details/{id}/decision", part.getId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(Map.of("stateJustification", "RECHAZADA", "rejectionReason", "Soporte no legible")))
+            )
+            .andExpect(status().isOk());
+
+        restUserMockMvc
+            .perform(
+                patch("/api/justification-details/{id}", part.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(Map.of("id", part.getId(), "correctionText", "Soporte legible adjunto")))
+            )
+            .andExpect(status().isOk());
+
+        List<Notificacion> instructorNotifications = notificationsOf(instructor);
+        assertThat(instructorNotifications)
+            .extracting(Notificacion::getMensaje)
+            .containsExactlyInAnyOrder(INSTRUCTOR_MESSAGE, INSTRUCTOR_CORRECTION_MESSAGE);
     }
 
     /**

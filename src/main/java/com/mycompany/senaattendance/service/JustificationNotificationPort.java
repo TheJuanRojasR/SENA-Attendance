@@ -1,6 +1,7 @@
 package com.mycompany.senaattendance.service;
 
 import com.mycompany.senaattendance.domain.Justification;
+import com.mycompany.senaattendance.domain.JustificationDetails;
 import com.mycompany.senaattendance.domain.enumeration.StateJustification;
 
 /**
@@ -29,4 +30,23 @@ public interface JustificationNotificationPort {
      * @param newState the state the change produced.
      */
     void stateChanged(Justification justification, StateJustification newState);
+
+    /**
+     * Notifies one state change of a justification, optionally carrying the rejection reason.
+     *
+     * @param justification the justification whose state changed.
+     * @param newState the state the change produced.
+     * @param rejectionReason the rejection reason when {@code newState == RECHAZADA}, or {@code null}.
+     */
+    default void stateChanged(Justification justification, StateJustification newState, String rejectionReason) {
+        stateChanged(justification, newState);
+    }
+
+    /**
+     * Notifies the instructor assigned to a part when the apprentice submits a correction (A5).
+     *
+     * @param justification the justification header.
+     * @param part the reopened part.
+     */
+    default void partCorrected(Justification justification, JustificationDetails part) {}
 }

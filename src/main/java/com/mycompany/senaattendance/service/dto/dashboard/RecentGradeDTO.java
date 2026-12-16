@@ -5,4 +5,4 @@ import com.mycompany.senaattendance.domain.enumeration.StateGrade;
 /**
  * A Data Transfer Object (DTO) representing a recent grade in the dashboard.
  */
-public record RecentGradeDTO(String id, String code, String programName, String instructorName, StateGrade state) {}
+public record RecentGradeDTO(String id, String code, String programName, String jornada, StateGrade state) {}

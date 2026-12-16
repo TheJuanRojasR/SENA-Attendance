@@ -29,6 +29,8 @@ public class AlertaRepositoryImpl implements AlertaRepositoryCustom {
 
     private static final String GRADE_ID = "grade.$id";
 
+    private static final String TRIMESTER_ID = "trimester.$id";
+
     private static final String GENERATED_AT = "generated_at";
 
     private static final String TYPE = "type";
@@ -67,6 +69,13 @@ public class AlertaRepositoryImpl implements AlertaRepositoryCustom {
                 return Page.empty(pageable);
             }
             conditions.add(Criteria.where(STUDENT_ID).is(studentId.get()));
+        }
+        if (criteria.trimesterId() != null) {
+            Optional<ObjectId> trimesterId = toObjectId(criteria.trimesterId());
+            if (trimesterId.isEmpty()) {
+                return Page.empty(pageable);
+            }
+            conditions.add(Criteria.where(TRIMESTER_ID).is(trimesterId.get()));
         }
         if (criteria.from() != null) {
             conditions.add(Criteria.where(GENERATED_AT).gte(criteria.from()));

@@ -1318,7 +1318,7 @@ Un instructor solo gestiona las excepciones de sus materias; una fecha pasada es
 | `startDate` / `endDate` | string (`YYYY-MM-DD`)       | Sí                | `@NotNull`; el inicio no puede ser posterior al fin (`error.datesorder`). El rango debe cubrir fallas reales del aprendiz (`error.noFailuresFound`, E4).                                                                                                   |
 | `evidence`              | string (base64 de `byte[]`) | No                | Soporte. Si `evidenceContentType` viaja, el archivo debe ser PDF o imagen y no superar **5 MB** (`error.invalidEvidence`, E1). Un soporte ausente o incompleto cae en `error.validation` (E2).                                                               |
 | `evidenceContentType`   | string                      | Sí                | `@NotNull`; tipo MIME declarado por el cliente.                                                                                                                                                                                                            |
-| `detailses`             | arreglo                     | Sí en la práctica | Una entrada por materia afectada, `{ "classSection": { "id": "..." } }`. En `POST` el servidor crea una parte `PENDIENTE` por cada materia persistida; en `PUT`/`PATCH` delimitan las materias con las que se revalidan plazo y cupo y **no reemplazan** las partes persistidas. |
+| `detailses`             | arreglo                     | Sí en la práctica | Una entrada por materia afectada, `{ "classSection": { "id": "..." } }`. En `POST` el servidor crea una parte `PENDIENTE` por cada materia persistida; en `PUT`/`PATCH` pendiente, si las materias enviadas difieren de las actuales, regenera las partes `PENDIENTE` tras revalidar plazo y cupo. |
 | `justificationType`     | objeto                      | Sí                | `@NotNull`; tipo del catálogo UC016, que debe existir y estar `ACTIVO` (`error.justificationTypeInactive`).                                                                                                                                                |
 | `student`               | objeto                      | Sí                | `@NotNull`; perfil del aprendiz. Para un aprendiz debe ser el suyo (`error.notYourJustification` si no); el Administrador puede indicar cualquiera.                                                                                                        |
 | `onTime`                | boolean                     | No                | Marca calculada por el servidor: el cliente **no debe enviarla** y su valor se recalcula (o se conserva) en el servidor. Viaja en la respuesta.                                                                                                           |
@@ -1336,11 +1336,11 @@ Un instructor solo gestiona las excepciones de sus materias; una fecha pasada es
 
 | Campo                          | Tipo            | Obligatorio | Reglas                                                                                           |
 | ------------------------------ | --------------- | ----------- | ------------------------------------------------------------------------------------------------ |
-| `correctionText`               | string          | No          | Texto de la corrección, máximo 300.                                                              |
-| `correctionFileUrl`            | string (base64) | No          | Archivo de corrección; el `PATCH` solo copia este campo y su MIME, nunca el estado ni las relaciones. |
-| `correctionFileUrlContentType` | string          | No          | MIME del archivo de corrección.                                                                  |
+| `correctionText`               | string          | No          | Texto de la corrección, máximo 300. En una parte `RECHAZADA`, al menos `correctionText` o `correctionFileUrl` debe llegar no vacío (`400 error.correctionEmpty`). |
+| `correctionFileUrl`            | string (base64) | No          | Archivo de corrección; el `PATCH` solo copia este campo y su MIME, nunca el estado ni las relaciones. Si se envía archivo o MIME, debe ser PDF o imagen y no superar 5 MB (`400 error.invalidEvidence`). |
+| `correctionFileUrlContentType` | string          | No          | MIME del archivo de corrección (`application/pdf` o `image/*`).                                  |
 
-Una parte `RECHAZADA` vuelve a `PENDIENTE` con `responseDate` en `null` y conserva `rejectionReason` como traza hasta la próxima decisión (UC010). Una parte `PENDIENTE` solo actualiza sus campos de corrección y una parte `ACEPTADA` o `CANCELADA` responde `error.alreadyProcessed`.
+Una parte `RECHAZADA` vuelve a `PENDIENTE` con `responseDate`, `lateDecision` y `decidedBy` en `null`, conserva `rejectionReason` como traza hasta la próxima decisión (UC010) y notifica al instructor asignado. Una parte `PENDIENTE` solo actualiza sus campos de corrección y una parte `ACEPTADA` o `CANCELADA` responde `error.alreadyProcessed`.
 
 **Response — `POST /api/justifications`:** `201 Created`; `PUT`, `PATCH` y `PATCH /cancelled` responden `200 OK` con el `JustificationDTO` completo:
 
@@ -1386,8 +1386,9 @@ La respuesta incluye `onTime` y las partes (`detailses`) con el estado de cada d
 | `error.datesorder`                 | `startDate` posterior a `endDate`; **clave compartida** con UC007/UC014.                                                      |
 | `error.trimesterClosed`            | Alguna falla cae en un trimestre `CERRADO` (E7); **clave compartida** con UC009/UC015.                                        |
 | `error.notMatriculado`             | Alguna materia pertenece a una ficha donde el aprendiz no está `MATRICULADO` (E8).                                            |
-| `error.quotaExceeded`              | Las fechas del envío superan el cupo del tipo (E6); el texto con los días restantes viaja en `title`/`detail` y la clave en `message`. |
+| `error.quotaExceeded`              | Las fechas del envío superan el cupo del tipo por trimestre (E6); el texto con los días restantes viaja en `title`/`detail` y la clave en `message`. |
 | `error.correctionExpired`          | La subsanación de una parte rechazada llegó fuera de los 2 días hábiles (E5).                                                 |
+| `error.correctionEmpty`            | La subsanación de una parte rechazada no incluyó texto ni archivo de corrección.                                              |
 | `403`                              | El Instructor en el CRUD genérico (su flujo de decisión vive en UC010) o cualquier rol fuera de Administrador/Aprendiz.       |
 | `404`                              | Justificación o parte inexistente o fuera del alcance de lectura del aprendiz.                                                |
 
@@ -1396,8 +1397,8 @@ La respuesta incluye `onTime` y las partes (`detailses`) con el estado de cada d
 - **Identidad y seguridad:** las operaciones se acotan en el servicio al aprendiz autenticado; una justificación o parte ajena responde `404` en lectura y `error.notYourJustification` en escritura, y el `student` del payload debe ser el propio. Las partes exigen `ROLE_ADMIN` o `ROLE_APPRENTICE` con validación de propiedad (el instructor solo suma la lectura del detalle de las partes de sus materias, UC010). El **Instructor queda fuera del CRUD genérico**: su flujo de decisión vive en UC010 (bandeja, detalle y decisión por materia).
 - **Historial de asistencia (paso 1):** `GET /api/attendances` acepta `ROLE_APPRENTICE` y acota la lectura a sus propios registros; con los filtros `classSectionId`, `date` y `stateAttendance=FALLA` el aprendiz obtiene las fallas que puede justificar (contrato completo en UC009).
 - **Plazo (marca `onTime`):** la fecha límite se cuenta desde el **día hábil siguiente a la última falla cubierta** (ese día cuenta como día 1) sumando `studentJustificationDays` de la configuración global (UC019). Los días hábiles son **lunes a viernes**: el proyecto no tiene calendario de festivos. La marca **no bloquea** el envío; solo lo clasifica en tiempo (`true`) o fuera de tiempo (`false`), y se recalcula en cada edición pendiente.
-- **Cupo (E6):** `limitPerTrimester` del tipo es el máximo de **días con falla (fechas distintas)** justificables por trimestre. Cuentan las justificaciones del mismo tipo y aprendiz con partes en `PENDIENTE` o `ACEPTADA`; las partes `RECHAZADA` y `CANCELADA` liberan sus fechas, y una fecha ya cubierta no vuelve a contar. El cupo se calcula cruzando el rango de cada justificación con las fallas reales del aprendiz en las materias de sus partes (no hay campo de fechas); al excederse responde `error.quotaExceeded` e informa los días restantes.
-- **Ciclo de vida:** editar (`PUT`/`PATCH`) solo mientras todas las partes estén `PENDIENTE`; en caso contrario responde `error.alreadyProcessed` (E3) y recalcula plazo y cupo. Cancelar (A4) con `PATCH /api/justifications/cancelled` (el `id` en el body): las partes pasan a `CANCELADA` y liberan cupo; `DELETE` está retirado (`405`). Subsanar (A5) una parte `RECHAZADA` con `PATCH /api/justification-details/{id}` dentro de **2 días hábiles** desde `responseDate`: la parte vuelve a `PENDIENTE` con `responseDate` nula y conserva el motivo de rechazo como traza; fuera del plazo responde `error.correctionExpired` (E5).
+- **Cupo (E6):** `limitPerTrimester` del tipo es el máximo de **días con falla (fechas distintas)** justificables **por trimestre**. Cuentan las justificaciones del mismo tipo y aprendiz con partes en `PENDIENTE` o `ACEPTADA` cuyas fallas caen dentro del mismo trimestre; las partes `RECHAZADA` y `CANCELADA` liberan sus fechas, y una fecha ya cubierta no vuelve a contar. El cupo se calcula cruzando el rango de cada justificación con las fallas reales del aprendiz en las materias de sus partes (no hay campo de fechas); al excederse responde `error.quotaExceeded` e informa los días restantes.
+- **Ciclo de vida:** editar (`PUT`/`PATCH`) solo mientras todas las partes estén `PENDIENTE`; en caso contrario responde `error.alreadyProcessed` (E3), recalcula plazo y cupo, y si las materias enviadas cambian, regenera las partes `PENDIENTE`. Cancelar (A4) con `PATCH /api/justifications/cancelled` (el `id` en el body): las partes pasan a `CANCELADA` y liberan cupo; `DELETE` está retirado (`405`). Subsanar (A5) una parte `RECHAZADA` con `PATCH /api/justification-details/{id}` dentro de **2 días hábiles** desde `responseDate`: valida soporte (PDF/imagen, máximo 5 MB) y contenido no vacío (`error.correctionEmpty`), la parte vuelve a `PENDIENTE` con `responseDate`, `lateDecision` y `decidedBy` nulos, notifica al instructor y conserva el motivo de rechazo como traza; fuera del plazo responde `error.correctionExpired` (E5).
 - **Notificaciones:** cada cambio de estado (creación → `PENDIENTE`, cancelación → `CANCELADA`) invoca una sola vez el puerto `JustificationNotificationPort`; su implementación (UC018) es una entrega real que persiste la notificación `JUSTIFICACION` con la referencia a la justificación: la creación avisa al aprendiz dueño y a cada instructor de las materias afectadas, y la cancelación solo al aprendiz. La decisión del instructor (UC010) notifica `ACEPTADA`/`RECHAZADA` una vez por parte decidida, con el mismo puerto.
 - **Modelo:** `StateJustification` incorpora `CANCELADA`. El campo `onTime` es **aditivo** y no requiere migración Mongock; el próximo orden libre es **017**.
 
@@ -1423,9 +1424,10 @@ La respuesta incluye `onTime` y las partes (`detailses`) con el estado de cada d
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
 | `stateJustification`         | string       | Estado a incluir; sin él se listan solo las `PENDIENTE` y con otro estado se consulta el histórico.           |
 | `classSectionId`             | string       | Materia a filtrar.                                                                                           |
+| `gradeId`                    | string       | Ficha a filtrar (se combina con `classSectionId` y el alcance del instructor).                               |
 | `createdFrom` / `createdTo`  | `YYYY-MM-DD` | Rango sobre la **fecha de solicitud** de la cabecera; ambos extremos son inclusive (`createdTo` cubre el día completo). |
 
-Cada parte de la respuesta expone `stateJustification`, `rejectionReason`, `correctionText`, `responseDate`, `requestDate`, `outOfTimeReason`, `lateDecision`, la materia (`classSection.id`, `classSection.subjectName`) y la cabecera recortada (`justification` con `description`, `startDate`, `endDate`, `onTime`, `justificationType.id`/`.name` y `student`).
+Cada parte de la respuesta expone `stateJustification`, `rejectionReason`, `correctionText`, `responseDate`, `requestDate`, `outOfTimeReason`, `lateDecision`, `decidedBy`, `responseOverdue` (`true` si está `PENDIENTE` y venció `instructorResponseDays`), la materia (`classSection.id`, `classSection.subjectName` y `classSection.grade { id, code }`) y la cabecera recortada (`justification` con `description`, `startDate`, `endDate`, `onTime`, `justificationType.id`/`.name` y `student`).
 
 **Detalle — `GET /api/justification-details/{id}`:** devuelve la parte con la misma cabecera recortada de la bandeja y, además, el soporte de la cabecera: `justification.evidence` (el archivo en base64) y `justification.evidenceContentType`. Es la lectura con la que el instructor revisa el adjunto antes de decidir (paso 4 del flujo). El alcance de lectura es el del flujo: el Administrador lee cualquier parte; el instructor solo las partes de las **materias asignadas al momento de la consulta** y el aprendiz solo las de sus propias justificaciones. Una parte fuera de ese alcance responde `404`, igual que una inexistente, para no filtrar su existencia. La bandeja `/pending` no devuelve el archivo (`evidence` no viaja en la lista): el soporte se lee de este endpoint.
 
@@ -1454,9 +1456,11 @@ Cada parte de la respuesta expone `stateJustification`, `rejectionReason`, `corr
   "rejectionReason": "Soporte no legible",
   "outOfTimeReason": null,
   "lateDecision": false,
+  "decidedBy": "instructor.login",
+  "responseOverdue": false,
   "responseDate": "2026-09-15T16:04:05Z",
   "requestDate": "2026-09-14T13:20:00Z",
-  "classSection": { "id": "665f1c2a9e13b7a1f2c8d9e90", "subjectName": "Programación orientada a objetos" },
+  "classSection": { "id": "665f1c2a9e13b7a1f2c8d9e90", "subjectName": "Programación orientada a objetos", "grade": { "id": "665f1c2a9e13b7a1f2c8d9e70", "code": "3412345" } },
   "justification": {
     "id": "665f1c2a9e13b7a1f2c8d9ee0",
     "description": "Incapacidad médica",
@@ -1477,18 +1481,20 @@ Cada parte de la respuesta expone `stateJustification`, `rejectionReason`, `corr
 - **Aprobación fuera de tiempo (A2):** si la justificación quedó marcada `onTime=false` al enviarse, la aprobación exige `outOfTimeReason`; el motivo viaja en la respuesta y queda en la parte.
 - **`onTime` inmutable:** la decisión nunca recalcula la marca de plazo; una misma justificación puede aprobarse en una materia y rechazarse en otra.
 - **Sin bloqueo por trimestre:** un trimestre cerrado no impide decidir una parte pendiente y la conversión F→J se aplica igual, aunque el aprendiz esté desvinculado de la ficha.
-- **Plazo de respuesta del instructor (UC019):** la fecha límite es la **fecha de solicitud** de la cabecera más `instructorResponseDays` días hábiles (lunes a viernes); decidir el mismo día límite todavía no es tarde. Una decisión posterior guarda `lateDecision=true` como marca de auditoría. No hay escalado ni decisión automática.
-- **Notificación:** cada decisión invoca una sola vez `JustificationNotificationPort` con la cabecera y el estado resultante; la entrega real pertenece a UC018.
+- **Plazo de respuesta del instructor (UC019):** la fecha límite es la **fecha de solicitud** de la cabecera más `instructorResponseDays` días hábiles (lunes a viernes); decidir el mismo día límite todavía no es tarde. Una decisión posterior guarda `lateDecision=true` como marca de auditoría; mientras la parte sigue `PENDIENTE`, el campo calculado `responseOverdue=true` permite mostrar recordatorio al vencerse el plazo. No hay escalado ni decisión automática.
+- **Notificación:** cada decisión invoca una sola vez `JustificationNotificationPort` con la cabecera, el estado resultante y el motivo de rechazo (incluido en el mensaje cuando `newState == RECHAZADA`); la entrega real pertenece a UC018.
 
-**Efectos de la aprobación:** convierte a `JUSTIFICADA` cada `FALLA` del aprendiz en la materia de la parte dentro del período justificado, enlaza cada registro con `modifiedByJustification` y escribe un `AuditLog` por cambio real (`previousState`, `newState`, `editDate`, `modifiedBy`, `attendance`). El rechazo solo registra el motivo y la fecha de respuesta.
+**Efectos de la aprobación:** convierte a `JUSTIFICADA` cada `FALLA` del aprendiz en la materia de la parte dentro del período justificado, enlaza cada registro con `modifiedByJustification` y escribe un `AuditLog` por cambio real (`previousState`, `newState`, `editDate`, `modifiedBy`, `attendance`). Tanto aprobación como rechazo persisten `decidedBy` con el login del usuario que decidió (incluyendo respaldo `ROLE_ADMIN`). El rechazo solo registra el motivo, `decidedBy` y la fecha de respuesta.
 
-**Campos nuevos de `JustificationDetails` (UC010):**
+**Campos de auditoría / bandeja en `JustificationDetails` (UC010):**
 
-| Campo             | JSON              | Reglas                                                                                                     |
-| ----------------- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| Campo             | JSON              | Reglas                                                                                                      |
+| ----------------- | ----------------- | ----------------------------------------------------------------------------------------------------------- |
 | `requestDate`     | `requestDate`     | Fecha de solicitud de la cabecera (`createdDate`); la expone el servidor y el cliente no la envía.          |
 | `outOfTimeReason` | `outOfTimeReason` | Motivo de la aprobación fuera de tiempo (A2); solo lo escribe la decisión.                                  |
 | `lateDecision`    | `lateDecision`    | Marca de decisión demorada; el servidor la calcula al decidir y la limpia cuando UC011 reabre la parte.     |
+| `decidedBy`       | `decidedBy`       | Login del instructor o Administrador que tomó la decisión; el servidor lo limpia al subsanar (`UC011`).     |
+| `responseOverdue` | `responseOverdue` | Campo calculado en lectura: `true` cuando sigue `PENDIENTE` tras vencer `instructorResponseDays`.           |
 
 **Errores:** todos los fallos de negocio son `400 Bad Request` con la clave en `$.message`:
 
@@ -1522,11 +1528,11 @@ Cada parte de la respuesta expone `stateJustification`, `rejectionReason`, `corr
 
 | Método | Ruta                               | Acceso                           | Descripción                                                                                                                                                                      |
 | ------ | ---------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/alerts`                      | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Bandeja **paginada** (20 por defecto, `sort=generatedAt,desc`) con filtros opcionales `type`, `state`, `gradeId`, `studentId`, `from` y `to`; devuelve `X-Total-Count` y `Link`. |
-| GET    | `/api/alerts/students/{studentId}` | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Historial de alertas de un aprendiz (A5), paginado y acotado al alcance de lectura del solicitante.                                                                              |
+| GET    | `/api/alerts`                      | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Bandeja **paginada** (20 por defecto, `sort=generatedAt,desc`) con filtros opcionales `type`, `state`, `gradeId`, `studentId`, `trimesterId`, `from` y `to`; devuelve `X-Total-Count` y `Link`. |
+| GET    | `/api/alerts/students/{studentId}` | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Historial de alertas de un aprendiz (A5), con filtros opcionales `gradeId` y `trimesterId`, paginado y acotado al alcance de lectura del solicitante.                                           |
 | GET    | `/api/alerts/{id}`                 | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Detalle de una alerta; una alerta ajena o inexistente responde `404`.                                                                                                            |
 | PATCH  | `/api/alerts/{id}/read`            | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Marca la alerta como leída (A2). La transición solo aplica desde `NO_LEIDA`, así que repetirla es idempotente; una alerta ajena responde `404`.                                  |
-| PATCH  | `/api/alerts/{id}/attend`          | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Marca la alerta como atendida con la observación del seguimiento (A3); una alerta resuelta automáticamente responde `400 error.alertAlreadyResolved`.                            |
+| PATCH  | `/api/alerts/{id}/attend`          | `ROLE_ADMIN` o `ROLE_INSTRUCTOR` | Marca la alerta como atendida con observación, `attendedBy` y `attendedAt` (A3); una alerta resuelta automáticamente responde `400 error.alertAlreadyResolved` y una ya atendida responde `400 error.alertAlreadyAttended`. |
 
 **Request — `PATCH /api/alerts/{id}/attend`**
 
@@ -1560,7 +1566,9 @@ Cada parte de la respuesta expone `stateJustification`, `rejectionReason`, `corr
   "threshold": 3,
   "generatedAt": "2026-09-11T15:04:05Z",
   "resolvedAt": null,
-  "observation": null
+  "observation": null,
+  "attendedBy": null,
+  "attendedAt": null
 }
 ```
 
@@ -1576,7 +1584,7 @@ El `type` es `CONSECUTIVAS` o `ACUMULADAS`, y el `state` es `NO_LEIDA`, `LEIDA`,
 - **Reinicio por trimestre:** la ventana de conteo va desde la fecha de inicio del trimestre que contiene la fecha de referencia hasta esa fecha.
 - **Resolución automática (A4):** al aprobarse una justificación que deja el conteo por debajo del umbral, la alerta activa correspondiente pasa a `RESUELTA_AUTOMATICAMENTE` con su `resolvedAt`. La resolución solo revisa alertas activas: una aprobación nunca genera alertas nuevas.
 
-**Errores:** `400 error.alertAlreadyResolved` (atención de una alerta resuelta, A3); `400 error.validation` (observación ausente o de más de 300 caracteres); `403` para el aprendiz y cualquier rol fuera de Administrador/Instructor; `404` para una alerta inexistente o fuera del alcance de lectura.
+**Errores:** `400 error.alertAlreadyResolved` (atención de una alerta resuelta, A3); `400 error.alertAlreadyAttended` (atención repetida de una alerta ya atendida); `400 error.validation` (observación ausente o de más de 300 caracteres); `403` para el aprendiz y cualquier rol fuera de Administrador/Instructor; `404` para una alerta inexistente o fuera del alcance de lectura.
 
 **Notas / lo que se necesita:** verificado con `AlertaResourceIT` 21/21, 262 pruebas unitarias y 143 de integración en verde.
 
@@ -1621,7 +1629,7 @@ El `type` es `CONSECUTIVAS` o `ACUMULADAS`, y el `state` es `NO_LEIDA`, `LEIDA`,
 
 **Filtros y orden:** `read` (booleano), `type` (tipo de notificación), `from`/`to` (rango de `createdDate`, ISO-8601) y la paginación estándar; el orden por defecto es `createdDate,desc`. Cada usuario ve solo sus notificaciones: bandeja, conteo, marcar una y marcar todas están acotados al autenticado, y una notificación ajena responde `404` (no revela su existencia). El estado de entrega (`estado`) y el de lectura (`read`) son independientes.
 
-**Entrega real (tipos y destinatarios):** las notificaciones son in-app y nacen `PENDIENTE` y no leídas (`read = false`); el canal correo usa `ENVIADA` y una entrega fallida queda `REINTENTAR` (E3). Cada evento de UC010/UC011 persiste una notificación `JUSTIFICACION` con `referenceType = "JUSTIFICATION"` y el id de la justificación: la creación (`PENDIENTE`) notifica al aprendiz dueño y a cada instructor de las materias afectadas (una por instructor); `ACEPTADA`, `RECHAZADA` y `CANCELADA` notifican solo al aprendiz. El tipo `CREDENTIALS` cubre el fallback de UC006: al fallar el correo de creación se persiste `PENDIENTE`, y el reenvío la cierra como `ENVIADA` o `REINTENTAR`. El tipo `ALERTA` lo produce UC013 (ver arriba): cada generación y cada resolución automática persiste una notificación `ALERTA` con `referenceType = "ALERT"` y el id de la alerta para el aprendiz y los instructores correspondientes.
+**Entrega real (tipos y destinatarios):** las notificaciones son in-app y nacen `PENDIENTE` y no leídas (`read = false`); el canal correo usa `ENVIADA` y una entrega fallida queda `REINTENTAR` (E3). Cada evento de UC010/UC011 persiste una notificación `JUSTIFICACION` con `referenceType = "JUSTIFICATION"` y el id de la justificación: la creación (`PENDIENTE`) notifica al aprendiz dueño y a cada instructor de las materias afectadas (una por instructor); `ACEPTADA`, `RECHAZADA` (incluyendo el motivo de rechazo) y `CANCELADA` notifican solo al aprendiz; y la subsanación de una parte rechazada (`PATCH /api/justification-details/{id}`) notifica al instructor asignado. El tipo `CREDENTIALS` cubre el fallback de UC006: al fallar el correo de creación se persiste `PENDIENTE`, y el reenvío la cierra como `ENVIADA` o `REINTENTAR`. El tipo `ALERTA` lo produce UC013 (ver arriba): cada generación y cada resolución automática persiste una notificación `ALERTA` con `referenceType = "ALERT"` y el id de la alerta para el aprendiz y los instructores correspondientes.
 
 **Reenvío de credenciales (E7 de UC006):** `PATCH /api/admin/users/resend-credentials` recibe `{ "documentNumber": "..." }`; resuelve el perfil (documento inexistente → `400 error.documentNumberNotFound`), genera un `resetKey` nuevo, marca `mustChangePassword = true` y envía el correo de restablecimiento, de modo que el usuario elige su propia contraseña y nunca viaja una contraseña en texto plano. Si hay una notificación `CREDENTIALS` abierta (`PENDIENTE` o `REINTENTAR`) pasa a `ENVIADA` cuando el correo sale o a `REINTENTAR` cuando falla; sin notificación abierta el reenvío igual manda el correo.
 
@@ -1645,7 +1653,7 @@ El `type` es `CONSECUTIVAS` o `ACUMULADAS`, y el `state` es `NO_LEIDA`, `LEIDA`,
 
 **Response — `GET /api/dashboard`:** `200 OK`. La forma del cuerpo depende del rol autenticado; el método `role()` de la interfaz `DashboardDTO` no se serializa como campo del JSON.
 
-### Panel de Administrador (sin cambios)
+### Panel de Administrador
 
 ```json
 {
@@ -1660,7 +1668,7 @@ El `type` es `CONSECUTIVAS` o `ACUMULADAS`, y el `state` es `NO_LEIDA`, `LEIDA`,
       "id": "665f1c2a9e13b7a1f2c8d9e70",
       "code": "3412345",
       "programName": "Análisis y Desarrollo de Software",
-      "instructorName": "Carlos Pérez",
+      "jornada": "Diurna",
       "state": "ACTIVA"
     }
   ]
@@ -1737,7 +1745,7 @@ La sesión (`todayClasses` y `upcomingClasses`) tiene `classSectionId`, `subject
 | Campo                  | Tipo            | Descripción                                                                                                                                                                                              |
 | ---------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attendance`           | object \| null  | Totales por estado de las sesiones registradas del aprendiz en el trimestre activo (`present`/`failure`/`justified` = A/F/J) y `percentage` sobre ese total con 2 decimales. `null` sin trimestre activo. |
-| `failuresByGrade`      | array           | Fallas no justificadas (`FALLA`) por ficha matriculada en el trimestre activo, el umbral acumulado de UC013 (`threshold`; `GlobalConfiguration`, default 5) y `missingToThreshold` = `max(0, threshold - fallas)`. Vacío sin trimestre activo. |
+| `failuresByGrade`      | array           | Fallas no justificadas (`FALLA`) por ficha `ACTIVA` matriculada en el trimestre activo, el umbral acumulado de UC013 (`threshold`; `GlobalConfiguration`, default 5) y `missingToThreshold` = `max(0, threshold - fallas)`. Vacío sin trimestre activo. |
 | `justifications`       | object          | Partes de las justificaciones del aprendiz por estado (`pending`, `approved`, `rejected`); `withinCorrectionWindow` lista las `RECHAZADA` que aún se pueden subsanar (2 días hábiles desde `responseDate`, UC011 A5/E5) con `deadline` y `remainingBusinessDays` (0 = vence hoy). |
 | `grades`               | array           | Sus fichas en estado `MATRICULADO` con `gradeId`, `gradeCode`, `programName` y `subjects` (`id` y `subjectName`).                                                                                          |
 | `upcomingClasses`      | array de sesión | Próximas 5 sesiones de sus materias en el trimestre activo desde hoy, descontando las fechas no lectivas. Vacío sin trimestre activo.                                                                     |

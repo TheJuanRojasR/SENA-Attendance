@@ -15,6 +15,7 @@ import com.mycompany.senaattendance.service.AlertaInboxService;
 import com.mycompany.senaattendance.service.dto.AlertaDTO;
 import com.mycompany.senaattendance.service.mapper.AlertaMapper;
 import com.mycompany.senaattendance.web.rest.errors.BadRequestAlertException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -50,16 +51,20 @@ public class AlertaInboxServiceImpl implements AlertaInboxService {
 
     private final AlertaMapper alertaMapper;
 
+    private final Clock clock;
+
     public AlertaInboxServiceImpl(
         AlertaRepository alertaRepository,
         ClassSectionRepository classSectionRepository,
         CurrentUserContext currentUserContext,
-        AlertaMapper alertaMapper
+        AlertaMapper alertaMapper,
+        Clock clock
     ) {
         this.alertaRepository = alertaRepository;
         this.classSectionRepository = classSectionRepository;
         this.currentUserContext = currentUserContext;
         this.alertaMapper = alertaMapper;
+        this.clock = clock;
     }
 
     @Override
@@ -72,15 +77,34 @@ public class AlertaInboxServiceImpl implements AlertaInboxService {
         Instant to,
         Pageable pageable
     ) {
+        return findAllForCurrentUser(type, state, gradeId, studentId, null, from, to, pageable);
+    }
+
+    @Override
+    public Page<AlertaDTO> findAllForCurrentUser(
+        AlertaType type,
+        AlertaState state,
+        String gradeId,
+        String studentId,
+        String trimesterId,
+        Instant from,
+        Instant to,
+        Pageable pageable
+    ) {
         LOG.debug("Request to get the page of Alerts the current user can read");
-        AlertaSearchCriteria criteria = new AlertaSearchCriteria(type, state, gradeId, studentId, from, to);
+        AlertaSearchCriteria criteria = new AlertaSearchCriteria(type, state, gradeId, studentId, trimesterId, from, to);
         return alertaRepository.searchAlerts(criteria, readScopeOfCurrentUser(), pageable).map(alertaMapper::toDto);
     }
 
     @Override
     public Page<AlertaDTO> findByStudentForCurrentUser(String studentId, Pageable pageable) {
+        return findByStudentForCurrentUser(studentId, null, null, pageable);
+    }
+
+    @Override
+    public Page<AlertaDTO> findByStudentForCurrentUser(String studentId, String gradeId, String trimesterId, Pageable pageable) {
         LOG.debug("Request to get the page of Alerts of apprentice {} the current user can read", studentId);
-        AlertaSearchCriteria criteria = new AlertaSearchCriteria(null, null, null, studentId, null, null);
+        AlertaSearchCriteria criteria = new AlertaSearchCriteria(null, null, gradeId, studentId, trimesterId, null, null);
         return alertaRepository.searchAlerts(criteria, readScopeOfCurrentUser(), pageable).map(alertaMapper::toDto);
     }
 
@@ -119,8 +143,13 @@ public class AlertaInboxServiceImpl implements AlertaInboxService {
                         "alertAlreadyResolved"
                     );
                 }
+                if (alerta.getState() == AlertaState.ATENDIDA) {
+                    throw new BadRequestAlertException("Esta alerta ya fue atendida", ENTITY_NAME, "alertAlreadyAttended");
+                }
                 alerta.setState(AlertaState.ATENDIDA);
                 alerta.setObservation(observation);
+                alerta.setAttendedBy(SecurityUtils.getCurrentUserLogin().orElse("system"));
+                alerta.setAttendedAt(Instant.now(clock));
                 alertaRepository.save(alerta);
                 return alertaMapper.toDto(alerta);
             });

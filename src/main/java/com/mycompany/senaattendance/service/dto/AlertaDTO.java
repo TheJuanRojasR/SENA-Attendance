@@ -40,6 +40,10 @@ public class AlertaDTO implements Serializable {
     @Size(max = 300)
     private String observation;
 
+    private String attendedBy;
+
+    private Instant attendedAt;
+
     public String getId() {
         return id;
     }
@@ -134,6 +138,22 @@ public class AlertaDTO implements Serializable {
 
     public void setObservation(String observation) {
         this.observation = observation;
+    }
+
+    public String getAttendedBy() {
+        return attendedBy;
+    }
+
+    public void setAttendedBy(String attendedBy) {
+        this.attendedBy = attendedBy;
+    }
+
+    public Instant getAttendedAt() {
+        return attendedAt;
+    }
+
+    public void setAttendedAt(Instant attendedAt) {
+        this.attendedAt = attendedAt;
     }
 
     @Override

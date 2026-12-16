@@ -76,6 +76,27 @@ public interface JustificationDetailsService {
     );
 
     /**
+     * Get the page of parts the current user must decide and their history (UC010, A1), with
+     * optional ficha ({@code gradeId}) filter.
+     *
+     * @param stateJustification the state to include; {@code null} defaults to pending parts.
+     * @param classSectionId the materia to filter by (may be null for every materia).
+     * @param gradeId the ficha to filter by (may be null for every ficha).
+     * @param createdFrom the first request date to include (may be null for no lower bound).
+     * @param createdTo the last request date to include (may be null for no upper bound).
+     * @param pageable the pagination information.
+     * @return the page of parts matching the filters inside the readable scope.
+     */
+    Page<JustificationDetailsDTO> findPendingForCurrentUser(
+        StateJustification stateJustification,
+        String classSectionId,
+        String gradeId,
+        LocalDate createdFrom,
+        LocalDate createdTo,
+        Pageable pageable
+    );
+
+    /**
      * Get the "id" justificationDetails.
      *
      * @param id the id of the entity.

@@ -372,11 +372,25 @@ class AlertaResourceIT {
             )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.state").value("ATENDIDA"))
-            .andExpect(jsonPath("$.observation").value("Se contactó al aprendiz"));
+            .andExpect(jsonPath("$.observation").value("Se contactó al aprendiz"))
+            .andExpect(jsonPath("$.attendedBy").value(INSTRUCTOR_LOGIN))
+            .andExpect(jsonPath("$.attendedAt").isNotEmpty());
 
         Alerta attended = alertaRepository.findById(ownAlert.getId()).orElseThrow();
         assertThat(attended.getState()).isEqualTo(AlertaState.ATENDIDA);
         assertThat(attended.getObservation()).isEqualTo("Se contactó al aprendiz");
+        assertThat(attended.getAttendedBy()).isEqualTo(INSTRUCTOR_LOGIN);
+        assertThat(attended.getAttendedAt()).isNotNull();
+
+        // Re-attending an already ATENDIDA alert is rejected
+        restAlertaMockMvc
+            .perform(
+                patch(ENTITY_ATTEND_API_URL_ID, ownAlert.getId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(Map.of("observation", "Segundo intento")))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.alertAlreadyAttended"));
     }
 
     @Test
@@ -459,6 +473,17 @@ class AlertaResourceIT {
             .andExpect(header().string("X-Total-Count", "2"))
             .andExpect(jsonPath("$[0].id").value(otherAccumulatedAlert.getId()))
             .andExpect(jsonPath("$[1].id").value(ownHistoryAlert.getId()));
+
+        // Filter student history by gradeId and trimesterId
+        restAlertaMockMvc
+            .perform(
+                get(ENTITY_STUDENT_API_URL, secondStudent.getId())
+                    .param("gradeId", otherGrade.getId())
+                    .param("trimesterId", trimester.getId())
+            )
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Total-Count", "1"))
+            .andExpect(jsonPath("$[0].id").value(otherAccumulatedAlert.getId()));
     }
 
     // -----------------------------------------------------------------

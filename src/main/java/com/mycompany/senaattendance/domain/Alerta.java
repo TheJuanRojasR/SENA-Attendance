@@ -88,6 +88,12 @@ public class Alerta extends AbstractAuditingEntity<String> {
     @Field("observation")
     private String observation;
 
+    @Field("attended_by")
+    private String attendedBy;
+
+    @Field("attended_at")
+    private Instant attendedAt;
+
     public String getId() {
         return this.id;
     }
@@ -242,6 +248,32 @@ public class Alerta extends AbstractAuditingEntity<String> {
 
     public void setObservation(String observation) {
         this.observation = observation;
+    }
+
+    public String getAttendedBy() {
+        return this.attendedBy;
+    }
+
+    public Alerta attendedBy(String attendedBy) {
+        this.setAttendedBy(attendedBy);
+        return this;
+    }
+
+    public void setAttendedBy(String attendedBy) {
+        this.attendedBy = attendedBy;
+    }
+
+    public Instant getAttendedAt() {
+        return this.attendedAt;
+    }
+
+    public Alerta attendedAt(Instant attendedAt) {
+        this.setAttendedAt(attendedAt);
+        return this;
+    }
+
+    public void setAttendedAt(Instant attendedAt) {
+        this.attendedAt = attendedAt;
     }
 
     @Override

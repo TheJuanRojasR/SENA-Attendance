@@ -213,6 +213,7 @@ public class JustificationDetailsResource {
         ) Pageable pageable,
         @RequestParam(name = "stateJustification", required = false) StateJustification stateJustification,
         @RequestParam(name = "classSectionId", required = false) String classSectionId,
+        @RequestParam(name = "gradeId", required = false) String gradeId,
         @RequestParam(name = "createdFrom", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
         @RequestParam(name = "createdTo", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo
     ) {
@@ -220,6 +221,7 @@ public class JustificationDetailsResource {
         Page<JustificationDetailsDTO> page = justificationDetailsService.findPendingForCurrentUser(
             stateJustification,
             classSectionId,
+            gradeId,
             createdFrom,
             createdTo,
             pageable

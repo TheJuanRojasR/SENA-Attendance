@@ -38,6 +38,19 @@ public interface AlertaInboxService {
         Pageable pageable
     );
 
+    default Page<AlertaDTO> findAllForCurrentUser(
+        AlertaType type,
+        AlertaState state,
+        String gradeId,
+        String studentId,
+        String trimesterId,
+        Instant from,
+        Instant to,
+        Pageable pageable
+    ) {
+        return findAllForCurrentUser(type, state, gradeId, studentId, from, to, pageable);
+    }
+
     /**
      * Reads the alert history of one apprentice (A5), restricted to the readable scope of the
      * current user.
@@ -47,6 +60,10 @@ public interface AlertaInboxService {
      * @return the page of readable alerts of that apprentice.
      */
     Page<AlertaDTO> findByStudentForCurrentUser(String studentId, Pageable pageable);
+
+    default Page<AlertaDTO> findByStudentForCurrentUser(String studentId, String gradeId, String trimesterId, Pageable pageable) {
+        return findByStudentForCurrentUser(studentId, pageable);
+    }
 
     /**
      * Reads one alert the current user can see.

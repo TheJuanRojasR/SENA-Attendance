@@ -67,6 +67,9 @@ public class JustificationDetails implements Serializable {
     @Field("late_decision")
     private Boolean lateDecision;
 
+    @Field("decided_by")
+    private String decidedBy;
+
     @DBRef
     @Field("classSection")
     @JsonIgnoreProperties(value = { "scheduleses", "exceptionses", "instructor", "grade" }, allowSetters = true)
@@ -194,6 +197,19 @@ public class JustificationDetails implements Serializable {
 
     public void setLateDecision(Boolean lateDecision) {
         this.lateDecision = lateDecision;
+    }
+
+    public String getDecidedBy() {
+        return this.decidedBy;
+    }
+
+    public JustificationDetails decidedBy(String decidedBy) {
+        this.setDecidedBy(decidedBy);
+        return this;
+    }
+
+    public void setDecidedBy(String decidedBy) {
+        this.decidedBy = decidedBy;
     }
 
     public ClassSection getClassSection() {

@@ -20,6 +20,7 @@ import com.mycompany.senaattendance.domain.Justification;
 import com.mycompany.senaattendance.domain.JustificationDetails;
 import com.mycompany.senaattendance.domain.Modality;
 import com.mycompany.senaattendance.domain.Program;
+import com.mycompany.senaattendance.domain.TimeSlot;
 import com.mycompany.senaattendance.domain.Trimester;
 import com.mycompany.senaattendance.domain.User;
 import com.mycompany.senaattendance.domain.UserProfile;
@@ -43,6 +44,7 @@ import com.mycompany.senaattendance.repository.JustificationDetailsRepository;
 import com.mycompany.senaattendance.repository.JustificationRepository;
 import com.mycompany.senaattendance.repository.ModalityRepository;
 import com.mycompany.senaattendance.repository.ProgramRepository;
+import com.mycompany.senaattendance.repository.TimeSlotRepository;
 import com.mycompany.senaattendance.repository.TrimesterRepository;
 import com.mycompany.senaattendance.repository.UserProfileRepository;
 import com.mycompany.senaattendance.repository.UserRepository;
@@ -144,11 +146,15 @@ class DashboardResourceIT {
     private TrimesterRepository trimesterRepository;
 
     @Autowired
+    private TimeSlotRepository timeSlotRepository;
+
+    @Autowired
     private Clock clock;
 
     // Track the entities seeded in the admin test so the shared DB can be cleaned up precisely.
     private Program seededProgram;
     private Modality seededModality;
+    private TimeSlot seededTimeSlot;
     private UserProfile seededProfile;
     private Grade seededGrade;
     private ClassSection seededClassSection;
@@ -346,6 +352,10 @@ class DashboardResourceIT {
             modalityRepository.delete(seededModality);
             seededModality = null;
         }
+        if (seededTimeSlot != null) {
+            timeSlotRepository.delete(seededTimeSlot);
+            seededTimeSlot = null;
+        }
         if (seededProfile != null) {
             userProfileRepository.delete(seededProfile);
             seededProfile = null;
@@ -376,8 +386,15 @@ class DashboardResourceIT {
                 .status(true)
         );
 
-        // 2. Modality.
+        // 2. Modality and TimeSlot (jornada).
         seededModality = modalityRepository.save(new Modality().name("Modalidad " + suffix).isActive(true));
+        seededTimeSlot = timeSlotRepository.save(
+            new TimeSlot()
+                .name("Diurna " + suffix)
+                .startTime(LocalTime.of(6, 0))
+                .endTime(LocalTime.of(18, 0))
+                .isActive(true)
+        );
 
         // 3. A single UserProfile reused as both the counted user AND the course instructor,
         //    so totalUsers only increments by exactly 1. documentNumber must be unique and <= 15 chars.
@@ -386,7 +403,7 @@ class DashboardResourceIT {
             new UserProfile().firstName("Juan").firstLastName("Perez").documentNumber(documentNumber).phoneNumber("3000000000")
         );
 
-        // 4. Grade linked to the Program, ACTIVA. Far-future created date keeps it at index [0] of the "recent" list.
+        // 4. Grade linked to the Program & TimeSlot, ACTIVA. Far-future created date keeps it at index [0] of the "recent" list.
         seededGrade = gradeRepository.save(
             new Grade()
                 .code("GR-" + suffix)
@@ -394,11 +411,12 @@ class DashboardResourceIT {
                 .startDate(LocalDate.of(2026, 1, 1))
                 .endDate(LocalDate.of(2026, 12, 31))
                 .program(seededProgram)
+                .timeSlot(seededTimeSlot)
         );
         seededGrade.setCreatedDate(FUTURE_CREATED_DATE);
         seededGrade = gradeRepository.save(seededGrade);
 
-        // 5. ClassSection linking the grade to the instructor so resolveInstructorName() returns a name.
+        // 5. ClassSection linking the grade.
         seededClassSection = classSectionRepository.save(
             new ClassSection()
                 .subjectName("Matemáticas " + suffix)
@@ -406,8 +424,6 @@ class DashboardResourceIT {
                 .instructor(seededProfile)
                 .grade(seededGrade)
         );
-
-        String expectedInstructorName = seededProfile.getFirstName() + " " + seededProfile.getFirstLastName();
 
         restDashboardMockMvc
             .perform(get(API_URL))
@@ -424,7 +440,7 @@ class DashboardResourceIT {
             .andExpect(jsonPath("$.recentGrades[0].id").value(seededGrade.getId()))
             .andExpect(jsonPath("$.recentGrades[0].code").value(seededGrade.getCode()))
             .andExpect(jsonPath("$.recentGrades[0].programName").value(seededProgram.getName()))
-            .andExpect(jsonPath("$.recentGrades[0].instructorName").value(expectedInstructorName))
+            .andExpect(jsonPath("$.recentGrades[0].jornada").value(seededTimeSlot.getName()))
             .andExpect(jsonPath("$.recentGrades[0].state").value(StateGrade.ACTIVA.toString()));
     }
 
@@ -712,6 +728,53 @@ class DashboardResourceIT {
             .andExpect(jsonPath("$.justifications.pending").value(0))
             .andExpect(jsonPath("$.grades", hasSize(0)))
             .andExpect(jsonPath("$.activeAlerts").value(0));
+    }
+
+    @Test
+    @WithMockUser(username = APPRENTICE_LOGIN, authorities = AuthoritiesConstants.APPRENTICE)
+    void testGetDashboardAsApprenticeExcludesNonActiveGradesFromFailures() throws Exception {
+        LocalDate today = LocalDate.now(clock);
+        apprenticeUser = persistUser(APPRENTICE_LOGIN);
+        apprenticeProfile = persistProfile("FN" + uniqueSuffix(), apprenticeUser);
+        apprenticeTrimester = trimesterRepository.save(
+            new Trimester().name("TrimestreActivo").startDate(today.minusDays(15)).endDate(today.plusDays(45)).status(StateTrimester.ACTIVO)
+        );
+        apprenticeProgram = programRepository.save(
+            new Program()
+                .name("ProgF " + uniqueSuffix())
+                .initials("PF" + uniqueSuffix().substring(0, 4))
+                .code("PF-" + uniqueSuffix())
+                .trimesters(3)
+                .status(true)
+        );
+        apprenticeGrade = persistGrade("FA-" + uniqueSuffix(), today);
+        apprenticeGrade.setProgram(apprenticeProgram);
+        apprenticeGrade = gradeRepository.save(apprenticeGrade);
+
+        Grade inactiveGrade = GradeResourceIT.createEntity();
+        inactiveGrade.setCode("FF-" + uniqueSuffix());
+        inactiveGrade.setState(StateGrade.FINALIZADA);
+        inactiveGrade.setStartDate(today.minusDays(60));
+        inactiveGrade.setEndDate(today.minusDays(5));
+        inactiveGrade = gradeRepository.save(inactiveGrade);
+
+        apprenticeEnrollment = apprenticeRepository.save(
+            new Apprentice().student(apprenticeProfile).grade(apprenticeGrade).stateAcademic(StateAcademic.MATRICULADO)
+        );
+        Apprentice inactiveEnrollment = apprenticeRepository.save(
+            new Apprentice().student(apprenticeProfile).grade(inactiveGrade).stateAcademic(StateAcademic.MATRICULADO)
+        );
+
+        try {
+            restDashboardMockMvc
+                .perform(get(API_URL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.failuresByGrade", hasSize(1)))
+                .andExpect(jsonPath("$.failuresByGrade[0].gradeId").value(apprenticeGrade.getId()));
+        } finally {
+            apprenticeRepository.delete(inactiveEnrollment);
+            gradeRepository.delete(inactiveGrade);
+        }
     }
 
     // -----------------------------------------------------------------

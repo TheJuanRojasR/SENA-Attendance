@@ -40,6 +40,8 @@ public interface AlertaMapper extends EntityMapper<AlertaDTO, Alerta> {
     @Mapping(target = "classSection", ignore = true)
     @Mapping(target = "grade", ignore = true)
     @Mapping(target = "trimester", ignore = true)
+    @Mapping(target = "attendedBy", ignore = true)
+    @Mapping(target = "attendedAt", ignore = true)
     Alerta toEntity(AlertaDTO s);
 
     @Override
@@ -48,6 +50,8 @@ public interface AlertaMapper extends EntityMapper<AlertaDTO, Alerta> {
     @Mapping(target = "classSection", ignore = true)
     @Mapping(target = "grade", ignore = true)
     @Mapping(target = "trimester", ignore = true)
+    @Mapping(target = "attendedBy", ignore = true)
+    @Mapping(target = "attendedAt", ignore = true)
     void partialUpdate(@MappingTarget Alerta entity, AlertaDTO dto);
 
     @Named("userProfileIdentity")

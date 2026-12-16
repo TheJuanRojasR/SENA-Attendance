@@ -50,6 +50,9 @@ public class JustificationNotificationDelivery implements JustificationNotificat
 
     private static final String INSTRUCTOR_MESSAGE = "Recibiste una nueva justificación pendiente de revisión en una de tus materias.";
 
+    private static final String INSTRUCTOR_CORRECTION_MESSAGE =
+        "Un aprendiz subsanó una justificación rechazada en una de tus materias y quedó pendiente de revisión.";
+
     private final NotificacionRepository notificacionRepository;
 
     private final UserProfileRepository userProfileRepository;
@@ -61,13 +64,30 @@ public class JustificationNotificationDelivery implements JustificationNotificat
 
     @Override
     public void stateChanged(Justification justification, StateJustification newState) {
+        stateChanged(justification, newState, null);
+    }
+
+    @Override
+    public void stateChanged(Justification justification, StateJustification newState, String rejectionReason) {
         if (justification == null || justification.getId() == null) {
             return;
         }
-        notifyApprentice(justification, newState);
+        notifyApprentice(justification, newState, rejectionReason);
         if (newState == StateJustification.PENDIENTE) {
             notifyInstructors(justification);
         }
+    }
+
+    @Override
+    public void partCorrected(Justification justification, JustificationDetails part) {
+        if (justification == null || justification.getId() == null || part == null) {
+            return;
+        }
+        User instructor = instructorOf(part);
+        if (instructor == null || instructor.getId() == null) {
+            return;
+        }
+        saveNotification(instructor, INSTRUCTOR_CORRECTION_MESSAGE, justification.getId());
     }
 
     /**
@@ -75,14 +95,19 @@ public class JustificationNotificationDelivery implements JustificationNotificat
      *
      * @param justification the justification whose state changed.
      * @param newState the state the change produced.
+     * @param rejectionReason the rejection reason, if applicable.
      */
-    private void notifyApprentice(Justification justification, StateJustification newState) {
+    private void notifyApprentice(Justification justification, StateJustification newState, String rejectionReason) {
         User apprentice = userOf(justification.getStudent());
         if (apprentice == null) {
             LOG.warn("Justification {} has no apprentice user to notify", justification.getId());
             return;
         }
-        saveNotification(apprentice, apprenticeMessage(newState), justification.getId());
+        String message = apprenticeMessage(newState);
+        if (newState == StateJustification.RECHAZADA && rejectionReason != null && !rejectionReason.isBlank()) {
+            message = "Tu justificación fue rechazada. Motivo: " + rejectionReason.trim();
+        }
+        saveNotification(apprentice, message, justification.getId());
     }
 
     /**

@@ -1318,7 +1318,7 @@ class JustificationDetailsResourceIT {
         patchDecision(fixture.part().getId(), Map.of("stateJustification", "ACEPTADA")).andExpect(status().isOk());
 
         ArgumentCaptor<Justification> notified = ArgumentCaptor.forClass(Justification.class);
-        verify(justificationNotificationPort, times(1)).stateChanged(notified.capture(), eq(StateJustification.ACEPTADA));
+        verify(justificationNotificationPort, times(1)).stateChanged(notified.capture(), eq(StateJustification.ACEPTADA), eq(""));
         verifyNoMoreInteractions(justificationNotificationPort);
         assertThat(notified.getValue().getId()).isEqualTo(fixture.justification().getId());
     }
@@ -1332,7 +1332,11 @@ class JustificationDetailsResourceIT {
             status().isOk()
         );
 
-        verify(justificationNotificationPort, times(1)).stateChanged(any(Justification.class), eq(StateJustification.RECHAZADA));
+        verify(justificationNotificationPort, times(1)).stateChanged(
+            any(Justification.class),
+            eq(StateJustification.RECHAZADA),
+            eq("Soporte no legible")
+        );
         verifyNoMoreInteractions(justificationNotificationPort);
     }
 
@@ -1634,6 +1638,96 @@ class JustificationDetailsResourceIT {
         Justification justification,
         JustificationDetails part
     ) {}
+
+    @Test
+    @WithMockUser(username = INSTRUCTOR_LOGIN, authorities = AuthoritiesConstants.INSTRUCTOR)
+    void pendingFilterByGradeIdExposesGradeAndDecisionStoresDecidedBy() throws Exception {
+        DecisionFixture fixture = persistDecisionFixture(true);
+        Grade mainGrade = gradeRepository.save(withUniqueCode(GradeResourceIT.createEntity()));
+        fixture.classSection().setGrade(mainGrade);
+        classSectionRepository.save(fixture.classSection());
+
+        Grade otherGrade = gradeRepository.save(withUniqueCode(GradeResourceIT.createEntity()));
+        ClassSection otherSection = persistClassSection("Otra materia", fixture.instructor(), otherGrade);
+        persistPart(fixture.justification(), otherSection, StateJustification.PENDIENTE);
+
+        // Filter by mainGrade.getId()
+        String expectedGradeId = mainGrade.getId();
+        String expectedGradeCode = mainGrade.getCode();
+        restJustificationDetailsMockMvc
+            .perform(get(ENTITY_API_URL + "/pending").param("gradeId", expectedGradeId))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Total-Count", "1"))
+            .andExpect(jsonPath("$[0].id").value(fixture.part().getId()))
+            .andExpect(jsonPath("$[0].classSection.grade.id").value(expectedGradeId))
+            .andExpect(jsonPath("$[0].classSection.grade.code").value(expectedGradeCode));
+
+        // Backdated request sets responseOverdue = true
+        backdateRequestDate(fixture.justification(), 10);
+        restJustificationDetailsMockMvc
+            .perform(get(ENTITY_API_URL + "/pending").param("gradeId", expectedGradeId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].responseOverdue").value(true));
+
+        // Decision persists decidedBy
+        patchDecision(fixture.part().getId(), Map.of("stateJustification", "RECHAZADA", "rejectionReason", "Incompleto"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.decidedBy").value(INSTRUCTOR_LOGIN));
+    }
+
+    @Test
+    @WithMockUser(username = APPRENTICE_LOGIN, authorities = AuthoritiesConstants.APPRENTICE)
+    void subsanacionValidatesNonEmptyAndFileTypeAndNotifiesInstructor() throws Exception {
+        DecisionFixture fixture = persistDecisionFixture(true, StateJustification.RECHAZADA);
+        JustificationDetails rejected = fixture.part();
+        rejected.setResponseDate(Instant.now(clock));
+        justificationDetailsRepository.save(rejected);
+
+        // Empty correction -> 400 error.correctionEmpty
+        restJustificationDetailsMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, rejected.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(Map.of("id", rejected.getId(), "correctionText", "   ")))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.correctionEmpty"));
+
+        // Unsupported file MIME -> 400 error.invalidEvidence
+        restJustificationDetailsMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, rejected.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(
+                        om.writeValueAsBytes(
+                            Map.of(
+                                "id",
+                                rejected.getId(),
+                                "correctionText",
+                                "Corrección",
+                                "correctionFileUrlContentType",
+                                "text/plain",
+                                "correctionFileUrl",
+                                java.util.Base64.getEncoder().encodeToString(new byte[] { 1, 2, 3 })
+                            )
+                        )
+                    )
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.invalidEvidence"));
+
+        // Valid correction -> 200 PENDIENTE + notifies instructor
+        restJustificationDetailsMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, rejected.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(Map.of("id", rejected.getId(), "correctionText", "Adjunto legible")))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stateJustification").value("PENDIENTE"));
+
+        verify(justificationNotificationPort, times(1)).partCorrected(any(Justification.class), any(JustificationDetails.class));
+    }
 
     protected long getRepositoryCount() {
         return justificationDetailsRepository.count();

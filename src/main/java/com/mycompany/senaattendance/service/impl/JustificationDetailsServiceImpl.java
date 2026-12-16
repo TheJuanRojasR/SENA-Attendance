@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import org.bson.types.ObjectId;
@@ -59,6 +60,10 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
     private static final Logger LOG = LoggerFactory.getLogger(JustificationDetailsServiceImpl.class);
 
     private static final String ENTITY_NAME = "justificationDetails";
+
+    private static final String PDF_CONTENT_TYPE = "application/pdf";
+
+    private static final long MAX_EVIDENCE_BYTES = 5L * 1024 * 1024;
 
     private final JustificationDetailsRepository justificationDetailsRepository;
 
@@ -145,10 +150,14 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
             .findById(justificationDetailsDTO.getId())
             .map(existingJustificationDetails -> {
                 validateOwnership(existingJustificationDetails);
+                boolean reopened = existingJustificationDetails.getStateJustification() == StateJustification.RECHAZADA;
                 applyCorrection(existingJustificationDetails, justificationDetailsDTO);
-                return existingJustificationDetails;
+                JustificationDetails saved = justificationDetailsRepository.save(existingJustificationDetails);
+                if (reopened) {
+                    justificationNotificationPort.partCorrected(saved.getJustification(), saved);
+                }
+                return saved;
             })
-            .map(justificationDetailsRepository::save)
             .map(justificationDetailsMapper::toDto);
     }
 
@@ -164,8 +173,8 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
      *
      * @param part the persisted part to correct.
      * @param payload the correction payload.
-     * @throws BadRequestAlertException with the key {@code alreadyProcessed} or
-     *         {@code correctionExpired}.
+     * @throws BadRequestAlertException with {@code alreadyProcessed}, {@code correctionExpired},
+     *         {@code invalidEvidence} or {@code correctionEmpty}.
      */
     private void applyCorrection(JustificationDetails part, JustificationDetailsDTO payload) {
         StateJustification state = part.getStateJustification();
@@ -174,6 +183,18 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
         }
         if (state == StateJustification.RECHAZADA && !isWithinCorrectionWindow(part.getResponseDate())) {
             throw new BadRequestAlertException("El plazo para subsanar esta justificación ha vencido", ENTITY_NAME, "correctionExpired");
+        }
+        validateCorrectionFile(payload.getCorrectionFileUrlContentType(), payload.getCorrectionFileUrl());
+        if (state == StateJustification.RECHAZADA) {
+            boolean hasText = !isBlank(payload.getCorrectionText());
+            boolean hasFile = payload.getCorrectionFileUrl() != null && payload.getCorrectionFileUrl().length > 0;
+            if (!hasText && !hasFile) {
+                throw new BadRequestAlertException(
+                    "Debes ingresar un texto de corrección o adjuntar un soporte",
+                    ENTITY_NAME,
+                    "correctionEmpty"
+                );
+            }
         }
         if (payload.getCorrectionText() != null) {
             part.setCorrectionText(payload.getCorrectionText());
@@ -191,6 +212,23 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
             part.setStateJustification(StateJustification.PENDIENTE);
             part.setResponseDate(null);
             part.setLateDecision(null);
+            part.setDecidedBy(null);
+        }
+    }
+
+    private static void validateCorrectionFile(String contentType, byte[] file) {
+        boolean hasFile = file != null && file.length > 0;
+        boolean hasContentType = contentType != null && !contentType.isBlank();
+        if (!hasFile && !hasContentType) {
+            return;
+        }
+        if (!hasContentType) {
+            throw new BadRequestAlertException("Formato o tamaño de archivo no válido", ENTITY_NAME, "invalidEvidence");
+        }
+        String normalized = contentType.toLowerCase(Locale.ROOT);
+        boolean supported = PDF_CONTENT_TYPE.equals(normalized) || normalized.startsWith("image/");
+        if (!supported || (file != null && file.length > MAX_EVIDENCE_BYTES)) {
+            throw new BadRequestAlertException("Formato o tamaño de archivo no válido", ENTITY_NAME, "invalidEvidence");
         }
     }
 
@@ -245,12 +283,12 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
         LOG.debug("Request to get JustificationDetails : {}", id);
         Optional<JustificationDetails> justificationDetails = justificationDetailsRepository.findOneWithEagerRelationships(id);
         if (isCurrentUserAdmin()) {
-            return justificationDetails.map(justificationDetailsMapper::toDtoWithEvidence);
+            return justificationDetails.map(part -> enrichResponseOverdue(part, justificationDetailsMapper.toDtoWithEvidence(part)));
         }
         String currentProfileId = currentUserProfileId();
         return justificationDetails
             .filter(details -> isOwnedBy(details, currentProfileId) || isAssignedTo(details, currentProfileId))
-            .map(justificationDetailsMapper::toDtoWithEvidence);
+            .map(part -> enrichResponseOverdue(part, justificationDetailsMapper.toDtoWithEvidence(part)));
     }
 
     /**
@@ -274,12 +312,44 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
         LocalDate createdTo,
         Pageable pageable
     ) {
+        return findPendingForCurrentUser(stateJustification, classSectionId, null, createdFrom, createdTo, pageable);
+    }
+
+    @Override
+    public Page<JustificationDetailsDTO> findPendingForCurrentUser(
+        StateJustification stateJustification,
+        String classSectionId,
+        String gradeId,
+        LocalDate createdFrom,
+        LocalDate createdTo,
+        Pageable pageable
+    ) {
         LOG.debug("Request to get the page of JustificationDetails the current user can decide");
         List<ObjectId> classSectionScope = null;
         if (!isCurrentUserAdmin()) {
             classSectionScope = currentInstructorClassSectionIds();
             if (classSectionScope.isEmpty()) {
                 return Page.empty(pageable);
+            }
+        }
+        if (gradeId != null && !gradeId.isBlank()) {
+            List<ObjectId> gradeSectionIds = classSectionRepository
+                .findByGradeId(gradeId)
+                .stream()
+                .map(ClassSection::getId)
+                .filter(JustificationDetailsServiceImpl::isObjectId)
+                .map(ObjectId::new)
+                .toList();
+            if (gradeSectionIds.isEmpty()) {
+                return Page.empty(pageable);
+            }
+            if (classSectionScope == null) {
+                classSectionScope = gradeSectionIds;
+            } else {
+                classSectionScope = classSectionScope.stream().filter(gradeSectionIds::contains).toList();
+                if (classSectionScope.isEmpty()) {
+                    return Page.empty(pageable);
+                }
             }
         }
         List<ObjectId> justificationIds = justificationIdsRequestedBetween(createdFrom, createdTo);
@@ -291,7 +361,9 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
             classSectionId,
             justificationIds
         );
-        return justificationDetailsRepository.searchParts(criteria, classSectionScope, pageable).map(justificationDetailsMapper::toDto);
+        return justificationDetailsRepository
+            .searchParts(criteria, classSectionScope, pageable)
+            .map(part -> enrichResponseOverdue(part, justificationDetailsMapper.toDto(part)));
     }
 
     /**
@@ -403,6 +475,7 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
         Instant decisionDate = Instant.now(clock);
         part.setResponseDate(decisionDate);
         part.setLateDecision(isLateDecision(part, decisionDate));
+        part.setDecidedBy(SecurityUtils.getCurrentUserLogin().orElse("system"));
         if (decision.getStateJustification() == StateJustification.RECHAZADA) {
             part.setStateJustification(StateJustification.RECHAZADA);
             part.setRejectionReason(decision.getRejectionReason());
@@ -417,8 +490,7 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
 
     /**
      * Notifies the state change of one decision through the UC018 port, exactly once per decided
-     * part. The port receives the header and the resulting state; a part without a resolvable
-     * header has no apprentice to notify and is skipped.
+     * part. The port receives the header, the resulting state and any rejection reason.
      *
      * @param part the decided part.
      */
@@ -427,7 +499,22 @@ public class JustificationDetailsServiceImpl implements JustificationDetailsServ
         if (justification == null) {
             return;
         }
-        justificationNotificationPort.stateChanged(justification, part.getStateJustification());
+        justificationNotificationPort.stateChanged(justification, part.getStateJustification(), part.getRejectionReason());
+    }
+
+    private JustificationDetailsDTO enrichResponseOverdue(JustificationDetails part, JustificationDetailsDTO dto) {
+        Justification justification = part.getJustification();
+        if (
+            part.getStateJustification() == StateJustification.PENDIENTE && justification != null && justification.getCreatedDate() != null
+        ) {
+            ZoneId zone = clock.getZone();
+            LocalDate requestDay = LocalDate.ofInstant(justification.getCreatedDate(), zone);
+            LocalDate deadline = BusinessDays.plus(requestDay, instructorResponseDays());
+            dto.setResponseOverdue(LocalDate.now(clock).isAfter(deadline));
+        } else {
+            dto.setResponseOverdue(false);
+        }
+        return dto;
     }
 
     /**

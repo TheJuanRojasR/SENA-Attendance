@@ -15,4 +15,16 @@ import java.time.Instant;
  * @param from the first generation instant to include, inclusive.
  * @param to the last generation instant to include, inclusive.
  */
-public record AlertaSearchCriteria(AlertaType type, AlertaState state, String gradeId, String studentId, Instant from, Instant to) {}
+public record AlertaSearchCriteria(
+    AlertaType type,
+    AlertaState state,
+    String gradeId,
+    String studentId,
+    String trimesterId,
+    Instant from,
+    Instant to
+) {
+    public AlertaSearchCriteria(AlertaType type, AlertaState state, String gradeId, String studentId, Instant from, Instant to) {
+        this(type, state, gradeId, studentId, null, from, to);
+    }
+}

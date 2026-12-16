@@ -1285,6 +1285,99 @@ class JustificationResourceIT {
         verifyNoMoreInteractions(justificationNotificationPort);
     }
 
+    @Test
+    @WithMockUser(username = RULES_APPRENTICE_LOGIN, authorities = AuthoritiesConstants.APPRENTICE)
+    void updatePendingJustificationWithChangedSectionsRegeneratesParts() throws Exception {
+        LocalDate failure = LocalDate.now(clock).minusDays(1);
+        persistRulesFixture(5, 3, failure);
+        Grade extraGrade = rulesClassSection.getGrade();
+        ClassSection secondSection = persistClassSection("Segunda materia", extraGrade);
+        persistAttendance(secondSection, rulesApprentice, failure, StateAttendance.FALLA);
+
+        JustificationDTO created = createJustificationViaApi(failure, failure);
+        String originalPartId = created.getDetailses().iterator().next().getId();
+
+        Map<String, Object> patchPayload = justificationPayload(
+            rulesJustificationType.getId(),
+            rulesApprentice.getId(),
+            failure,
+            failure,
+            PDF_CONTENT_TYPE,
+            DEFAULT_EVIDENCE,
+            List.of(secondSection.getId())
+        );
+        patchPayload.put("id", created.getId());
+
+        restJustificationMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, created.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchPayload))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.detailses", hasSize(1)))
+            .andExpect(jsonPath("$.detailses[0].classSection.id").value(secondSection.getId()))
+            .andExpect(jsonPath("$.detailses[0].stateJustification").value("PENDIENTE"));
+
+        assertThat(justificationDetailsRepository.existsById(originalPartId)).isFalse();
+    }
+
+    @Test
+    @WithMockUser(username = RULES_APPRENTICE_LOGIN, authorities = AuthoritiesConstants.APPRENTICE)
+    void quotaIsScopedPerTrimester() throws Exception {
+        LocalDate today = LocalDate.now(clock);
+        LocalDate t1Start = today.minusDays(50);
+        LocalDate t1End = today.minusDays(20);
+        LocalDate t2Start = today.minusDays(15);
+        LocalDate t2End = today.plusDays(15);
+
+        LocalDate failureT1 = today.minusDays(25);
+        LocalDate failureT2A = today.minusDays(2);
+        LocalDate failureT2B = today.minusDays(1);
+
+        persistGlobalConfiguration(5);
+        rulesApprentice = persistApprentice(RULES_APPRENTICE_LOGIN);
+        trimesterRepository.save(new Trimester().name("Trimestre T1").startDate(t1Start).endDate(t1End).status(StateTrimester.CERRADO));
+        trimesterRepository.save(new Trimester().name("Trimestre T2").startDate(t2Start).endDate(t2End).status(StateTrimester.ACTIVO));
+        Grade grade = persistGrade("JUS-TRQ", t1Start, t2End);
+        rulesClassSection = persistClassSection("Materia trimestral", grade);
+        persistEnrollment(rulesApprentice, grade, StateAcademic.MATRICULADO);
+        rulesJustificationType = createJustificationType(1);
+        persistAttendance(rulesClassSection, rulesApprentice, failureT1, StateAttendance.FALLA);
+        persistAttendance(rulesClassSection, rulesApprentice, failureT2A, StateAttendance.FALLA);
+        persistAttendance(rulesClassSection, rulesApprentice, failureT2B, StateAttendance.FALLA);
+
+        // Consumes full quota (1/1) inside Trimester T1
+        Justification t1Header = justificationRepository.save(
+            new Justification()
+                .description(DEFAULT_DESCRIPTION)
+                .startDate(failureT1)
+                .endDate(failureT1)
+                .evidence(DEFAULT_EVIDENCE)
+                .evidenceContentType(DEFAULT_EVIDENCE_CONTENT_TYPE)
+                .justificationType(rulesJustificationType)
+                .student(rulesApprentice)
+        );
+        justificationDetailsRepository.save(
+            new JustificationDetails()
+                .stateJustification(StateJustification.ACEPTADA)
+                .rejectionReason("")
+                .correctionText("")
+                .correctionFileUrlContentType("")
+                .responseDate(Instant.now())
+                .classSection(rulesClassSection)
+                .justification(t1Header)
+        );
+
+        // T2 still has its own limit (1 day) free
+        postJustification(justificationPayload(failureT2A, failureT2A, rulesClassSection.getId())).andExpect(status().isCreated());
+
+        // Second day in T2 exceeds T2 quota (0 remaining)
+        postJustification(justificationPayload(failureT2B, failureT2B, rulesClassSection.getId()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.quotaExceeded"));
+    }
+
     /**
      * Persists an apprentice with a resolvable login, so the service can resolve their profile
      * from the security context.

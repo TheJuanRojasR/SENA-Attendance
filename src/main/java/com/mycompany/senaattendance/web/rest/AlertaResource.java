@@ -72,11 +72,12 @@ public class AlertaResource {
         @RequestParam(name = "state", required = false) AlertaState state,
         @RequestParam(name = "gradeId", required = false) String gradeId,
         @RequestParam(name = "studentId", required = false) String studentId,
+        @RequestParam(name = "trimesterId", required = false) String trimesterId,
         @RequestParam(name = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
         @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to
     ) {
         LOG.debug("REST request to get the page of Alerts the current user can read");
-        Page<AlertaDTO> page = alertaInboxService.findAllForCurrentUser(type, state, gradeId, studentId, from, to, pageable);
+        Page<AlertaDTO> page = alertaInboxService.findAllForCurrentUser(type, state, gradeId, studentId, trimesterId, from, to, pageable);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
@@ -93,6 +94,8 @@ public class AlertaResource {
     @GetMapping("/students/{studentId}")
     public ResponseEntity<List<AlertaDTO>> getAlertsOfStudent(
         @PathVariable("studentId") String studentId,
+        @RequestParam(name = "gradeId", required = false) String gradeId,
+        @RequestParam(name = "trimesterId", required = false) String trimesterId,
         @org.springdoc.core.annotations.ParameterObject @PageableDefault(
             size = 20,
             sort = "generatedAt",
@@ -100,7 +103,7 @@ public class AlertaResource {
         ) Pageable pageable
     ) {
         LOG.debug("REST request to get the page of Alerts of apprentice {}", studentId);
-        Page<AlertaDTO> page = alertaInboxService.findByStudentForCurrentUser(studentId, pageable);
+        Page<AlertaDTO> page = alertaInboxService.findByStudentForCurrentUser(studentId, gradeId, trimesterId, pageable);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }

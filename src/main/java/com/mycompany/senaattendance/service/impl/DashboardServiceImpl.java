@@ -176,20 +176,9 @@ public class DashboardServiceImpl implements DashboardService {
             grade.getId(),
             grade.getCode(),
             grade.getProgram() != null ? grade.getProgram().getName() : null,
-            resolveInstructorName(grade.getId()),
+            grade.getTimeSlot() != null ? grade.getTimeSlot().getName() : null,
             grade.getState()
         );
-    }
-
-    private String resolveInstructorName(String gradeId) {
-        return classSectionRepository
-            .findByGradeId(gradeId)
-            .stream()
-            .map(ClassSection::getInstructor)
-            .filter(Objects::nonNull)
-            .findFirst()
-            .map(instructor -> instructor.getFirstName() + " " + instructor.getFirstLastName())
-            .orElse(null);
     }
 
     // ------- INSTRUCTOR DASHBOARD -------
@@ -339,7 +328,7 @@ public class DashboardServiceImpl implements DashboardService {
         Map<String, ClassSection> byId = new LinkedHashMap<>();
         for (Apprentice enrollment : enrollments) {
             Grade grade = enrollment.getGrade();
-            if (grade == null || grade.getId() == null) {
+            if (grade == null || grade.getId() == null || grade.getState() != StateGrade.ACTIVA) {
                 continue;
             }
             classSectionRepository.findByGradeId(grade.getId()).forEach(classSection -> {
@@ -361,7 +350,7 @@ public class DashboardServiceImpl implements DashboardService {
         List<EnrolledGradeDTO> grades = new ArrayList<>();
         for (Apprentice enrollment : enrollments) {
             Grade grade = enrollment.getGrade();
-            if (grade == null || grade.getId() == null) {
+            if (grade == null || grade.getId() == null || grade.getState() != StateGrade.ACTIVA) {
                 continue;
             }
             List<EnrolledSubjectDTO> subjects = classSectionRepository
@@ -485,7 +474,7 @@ public class DashboardServiceImpl implements DashboardService {
         List<GradeFailureDTO> failuresByGrade = new ArrayList<>();
         for (Apprentice enrollment : enrollments) {
             Grade grade = enrollment.getGrade();
-            if (grade == null || grade.getId() == null) {
+            if (grade == null || grade.getId() == null || grade.getState() != StateGrade.ACTIVA) {
                 continue;
             }
             List<ObjectId> classSectionIds = toObjectIds(classSectionRepository.findByGradeId(grade.getId()));
