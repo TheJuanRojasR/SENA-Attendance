@@ -9,6 +9,7 @@ import com.mycompany.senaattendance.domain.Trimester;
 import com.mycompany.senaattendance.domain.UserProfile;
 import com.mycompany.senaattendance.domain.enumeration.StateAcademic;
 import com.mycompany.senaattendance.domain.enumeration.StateAttendance;
+import com.mycompany.senaattendance.domain.enumeration.StateGrade;
 import com.mycompany.senaattendance.domain.enumeration.StateTrimester;
 import com.mycompany.senaattendance.repository.ApprenticeRepository;
 import com.mycompany.senaattendance.repository.AttendanceRepository;
@@ -130,6 +131,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         ClassSection classSection = resolveClassSection(attendanceSessionVM);
         validateAssignedInstructor(classSection);
+        validateOperableClassSectionAndGrade(classSection, true);
         validateSessionDate(attendanceSessionVM.getDate(), classSection);
 
         List<Apprentice> enrolledApprentices = findEnrolledApprentices(classSection);
@@ -162,6 +164,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         LOG.debug("Request to edit the state of Attendance : {}, {}", id, stateAttendance);
         return attendanceRepository.findById(id).map(attendance -> {
             validateAssignedInstructor(attendance.getClassSection());
+            validateOperableClassSectionAndGrade(attendance.getClassSection(), false);
             validateEditableState(stateAttendance);
             validateActiveTrimester(attendance.getDate());
 
@@ -287,6 +290,28 @@ public class AttendanceServiceImpl implements AttendanceService {
      */
     private static boolean isObjectId(String id) {
         return id != null && id.length() == 24 && ObjectId.isValid(id);
+    }
+
+    /**
+     * Ensures attendance is only recorded on active class sections and edited only while the
+     * ficha itself is ACTIVA (UC009).
+     *
+     * @param classSection the materia of the session or record.
+     * @param requireActiveClassSection {@code true} for new session saves; {@code false} for editing history.
+     */
+    private void validateOperableClassSectionAndGrade(ClassSection classSection, boolean requireActiveClassSection) {
+        if (requireActiveClassSection && Boolean.FALSE.equals(classSection.getIsActive())) {
+            throw new BadRequestAlertException(
+                "La materia está inactiva y no admite nuevos registros de asistencia",
+                ENTITY_NAME,
+                "classSectionInactive"
+            );
+        }
+        Grade grade = classSection.getGrade();
+        if (grade != null && grade.getState() != StateGrade.ACTIVA) {
+            String msg = "Solo se puede registrar o modificar asistencia en fichas en estado ACTIVA";
+            throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "gradeNotOperable");
+        }
     }
 
     /**

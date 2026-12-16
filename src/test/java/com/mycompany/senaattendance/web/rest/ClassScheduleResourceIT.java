@@ -3,6 +3,7 @@ package com.mycompany.senaattendance.web.rest;
 import static com.mycompany.senaattendance.domain.ClassScheduleAsserts.*;
 import static com.mycompany.senaattendance.web.rest.TestUtil.createUpdateProxyForBean;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -19,6 +20,7 @@ import com.mycompany.senaattendance.domain.Trimester;
 import com.mycompany.senaattendance.domain.User;
 import com.mycompany.senaattendance.domain.UserProfile;
 import com.mycompany.senaattendance.domain.enumeration.DayOfWeek;
+import com.mycompany.senaattendance.domain.enumeration.StateGrade;
 import com.mycompany.senaattendance.domain.enumeration.StateTrimester;
 import com.mycompany.senaattendance.repository.AuthorityRepository;
 import com.mycompany.senaattendance.repository.ClassScheduleRepository;
@@ -1189,6 +1191,153 @@ class ClassScheduleResourceIT {
             .andExpect(status().isForbidden());
 
         assertSameRepositoryCount(databaseSizeBeforeDelete);
+    }
+
+    @Test
+    void midnightCrossingJornadaAllowsValidSegmentsAndRejectsOutsideRange() throws Exception {
+        TimeSlot madrugada = timeSlotRepository.save(
+            new TimeSlot().name("Madrugada").startTime(LocalTime.of(22, 0)).endTime(LocalTime.of(6, 0)).isActive(true)
+        );
+        Grade madrugadaGrade = GradeResourceIT.createEntity();
+        madrugadaGrade.setId(null);
+        madrugadaGrade.setCode("9990001");
+        madrugadaGrade.setTimeSlot(madrugada);
+        madrugadaGrade = gradeRepository.save(madrugadaGrade);
+        ClassSection section = persistClassSectionInGrade("Guardia Nocturna", madrugadaGrade);
+
+        // Night segment [22:00, 23:30] -> 201
+        ClassScheduleDTO nightDTO = classScheduleMapper.toDto(
+            new ClassSchedule()
+                .dayOfWeek(DayOfWeek.MARTES)
+                .startTime(LocalTime.of(22, 0))
+                .endTime(LocalTime.of(23, 30))
+                .trimester(insertedTrimester)
+                .classSection(section)
+        );
+        restClassScheduleMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(nightDTO)))
+            .andExpect(status().isCreated());
+
+        // Early-morning segment [00:30, 05:30] -> 201
+        ClassScheduleDTO morningDTO = classScheduleMapper.toDto(
+            new ClassSchedule()
+                .dayOfWeek(DayOfWeek.MIERCOLES)
+                .startTime(LocalTime.of(0, 30))
+                .endTime(LocalTime.of(5, 30))
+                .trimester(insertedTrimester)
+                .classSection(section)
+        );
+        restClassScheduleMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(morningDTO)))
+            .andExpect(status().isCreated());
+
+        // Outside after 06:00 -> 400 with jornada name in detail
+        ClassScheduleDTO pastEndDTO = classScheduleMapper.toDto(
+            new ClassSchedule()
+                .dayOfWeek(DayOfWeek.JUEVES)
+                .startTime(LocalTime.of(5, 0))
+                .endTime(LocalTime.of(7, 0))
+                .trimester(insertedTrimester)
+                .classSection(section)
+        );
+        restClassScheduleMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(pastEndDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.scheduleOutOfTimeSlot"))
+            .andExpect(jsonPath("$.detail").value(containsString("Madrugada")));
+
+        // Outside before 22:00 -> 400 with jornada name in detail
+        ClassScheduleDTO beforeStartDTO = classScheduleMapper.toDto(
+            new ClassSchedule()
+                .dayOfWeek(DayOfWeek.VIERNES)
+                .startTime(LocalTime.of(21, 0))
+                .endTime(LocalTime.of(23, 0))
+                .trimester(insertedTrimester)
+                .classSection(section)
+        );
+        restClassScheduleMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(beforeStartDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.scheduleOutOfTimeSlot"))
+            .andExpect(jsonPath("$.detail").value(containsString("Madrugada")));
+    }
+
+    @Test
+    void overlapAndClosedTrimesterIncludeDynamicNamesInDetail() throws Exception {
+        insertedClassSection.setSubjectName("Arquitectura Cloud");
+        insertedClassSection = classSectionRepository.save(insertedClassSection);
+
+        insertedClassSchedule = classScheduleRepository.save(classSchedule);
+
+        ClassSection otherSubject = persistClassSectionInGrade("Arquitectura Cloud", insertedGrade);
+        ClassScheduleDTO overlappingDTO = classScheduleMapper.toDto(
+            new ClassSchedule()
+                .dayOfWeek(DEFAULT_DAY_OF_WEEK)
+                .startTime(LocalTime.of(12, 30))
+                .endTime(LocalTime.of(13, 30))
+                .trimester(insertedTrimester)
+                .classSection(otherSubject)
+        );
+        restClassScheduleMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(overlappingDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.scheduleOverlap"))
+            .andExpect(jsonPath("$.detail").value(containsString("Arquitectura Cloud")));
+
+        Trimester closed = new Trimester()
+            .name("Trimestre Historico")
+            .startDate(CLOSED_START_DATE)
+            .endDate(CLOSED_END_DATE)
+            .status(StateTrimester.CERRADO);
+        closed = trimesterRepository.save(closed);
+        ClassScheduleDTO closedDTO = classScheduleMapper.toDto(
+            new ClassSchedule()
+                .dayOfWeek(DayOfWeek.SABADO)
+                .startTime(LocalTime.of(12, 0))
+                .endTime(LocalTime.of(14, 0))
+                .trimester(closed)
+                .classSection(insertedClassSection)
+        );
+        restClassScheduleMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(closedDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.trimesterClosed"))
+            .andExpect(jsonPath("$.detail").value(containsString("Trimestre Historico")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = StateGrade.class, names = { "APLAZADA", "CANCELADA", "FINALIZADA" })
+    void createUpdateAndDeleteScheduleOnNonOperableGradeReturnBadRequest(StateGrade state) throws Exception {
+        // Persist valid schedule while grade is operable, then move grade to non-operable state
+        insertedClassSchedule = classScheduleRepository.save(classSchedule);
+        insertedGrade.setState(state);
+        gradeRepository.save(insertedGrade);
+
+        ClassScheduleDTO createDTO = classScheduleMapper.toDto(
+            new ClassSchedule()
+                .dayOfWeek(DayOfWeek.MARTES)
+                .startTime(LocalTime.of(12, 0))
+                .endTime(LocalTime.of(14, 0))
+                .trimester(insertedTrimester)
+                .classSection(insertedClassSection)
+        );
+        restClassScheduleMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(createDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.gradeNotOperable"))
+            .andExpect(jsonPath("$.detail").value(containsString(state.name())));
+
+        ClassScheduleDTO updateDTO = classScheduleMapper.toDto(insertedClassSchedule);
+        updateDTO.setDayOfWeek(DayOfWeek.MIERCOLES);
+        restClassScheduleMockMvc
+            .perform(put(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(updateDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.gradeNotOperable"));
+
+        restClassScheduleMockMvc
+            .perform(delete(ENTITY_API_URL_ID, insertedClassSchedule.getId()).accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.gradeNotOperable"));
     }
 
     protected long getRepositoryCount() {

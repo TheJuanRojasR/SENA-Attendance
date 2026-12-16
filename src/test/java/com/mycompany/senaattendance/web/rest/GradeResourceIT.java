@@ -637,15 +637,14 @@ class GradeResourceIT {
         modalityRepository.save(grade.getModality());
         timeSlotRepository.save(grade.getTimeSlot());
 
-        // Initialize the database with a manually cancelled ficha, so the update must preserve
-        // that state. A cancelled ficha accepts changes on every field.
-        insertedGrade = gradeRepository.save(grade.state(StateGrade.CANCELADA));
+        // Initialize the database with a PENDIENTE ficha so all fields are editable on full PUT.
+        insertedGrade = gradeRepository.save(grade.state(StateGrade.PENDIENTE));
 
         long databaseSizeBeforeUpdate = getRepositoryCount();
 
         // Update the grade
         Grade updatedGrade = gradeRepository.findById(grade.getId()).orElseThrow();
-        updatedGrade.code(UPDATED_CODE).startDate(UPDATED_START_DATE).endDate(UPDATED_END_DATE);
+        updatedGrade.code(UPDATED_CODE).state(StateGrade.ACTIVA).startDate(UPDATED_START_DATE).endDate(UPDATED_END_DATE);
         GradeDTO gradeDTO = gradeMapper.toDto(updatedGrade);
 
         restGradeMockMvc
@@ -939,7 +938,7 @@ class GradeResourceIT {
     }
 
     @Test
-    void putCanceladaGradeAllowsFieldChanges() throws Exception {
+    void putCanceladaGradeRejectsFieldChanges() throws Exception {
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
         persistCatalogRefs();
         GradeDTO gradeDTO = persistGrade(StateGrade.CANCELADA, today.plusDays(10), today.plusDays(40));
@@ -949,11 +948,10 @@ class GradeResourceIT {
 
         restGradeMockMvc
             .perform(put(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(gradeDTO)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.state").value(StateGrade.CANCELADA.toString()))
-            .andExpect(jsonPath("$.program.id").value("other-program"));
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.noteditable"));
 
-        assertThat(getPersistedGrade(grade).getStartDate()).isEqualTo(today.plusDays(5));
+        assertThat(getPersistedGrade(grade).getStartDate()).isEqualTo(today.plusDays(10));
     }
 
     @Test
@@ -1060,9 +1058,8 @@ class GradeResourceIT {
 
     @Test
     void fullUpdateGradeWithPatch() throws Exception {
-        // Initialize the database with a manually cancelled ficha, so the patch must preserve
-        // that state. A cancelled ficha accepts changes on every field.
-        insertedGrade = gradeRepository.save(grade.state(StateGrade.CANCELADA));
+        // Initialize the database with a PENDIENTE ficha so all fields can be patched.
+        insertedGrade = gradeRepository.save(grade.state(StateGrade.PENDIENTE));
 
         long databaseSizeBeforeUpdate = getRepositoryCount();
 
@@ -1070,7 +1067,7 @@ class GradeResourceIT {
         Grade partialUpdatedGrade = new Grade();
         partialUpdatedGrade.setId(grade.getId());
 
-        partialUpdatedGrade.code(UPDATED_CODE).state(StateGrade.CANCELADA).startDate(UPDATED_START_DATE).endDate(UPDATED_END_DATE);
+        partialUpdatedGrade.code(UPDATED_CODE).state(StateGrade.ACTIVA).startDate(UPDATED_START_DATE).endDate(UPDATED_END_DATE);
 
         restGradeMockMvc
             .perform(patch(ENTITY_API_URL).contentType("application/merge-patch+json").content(om.writeValueAsBytes(partialUpdatedGrade)))
@@ -1355,7 +1352,7 @@ class GradeResourceIT {
     }
 
     @Test
-    void patchCanceladaGradeAllowsStartDateChange() throws Exception {
+    void patchCanceladaGradeRejectsFieldChanges() throws Exception {
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
         persistGrade(StateGrade.CANCELADA, today.plusDays(10), today.plusDays(40));
 
@@ -1365,10 +1362,10 @@ class GradeResourceIT {
 
         restGradeMockMvc
             .perform(patch(ENTITY_API_URL).contentType("application/merge-patch+json").content(om.writeValueAsBytes(partialUpdatedGrade)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.state").value(StateGrade.CANCELADA.toString()));
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.noteditable"));
 
-        assertThat(getPersistedGrade(grade).getStartDate()).isEqualTo(today.plusDays(5));
+        assertThat(getPersistedGrade(grade).getStartDate()).isEqualTo(today.plusDays(10));
     }
 
     @Test

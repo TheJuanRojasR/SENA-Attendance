@@ -101,19 +101,17 @@ public class ApprenticeServiceImpl implements ApprenticeService {
             .orElseThrow(() -> new BadRequestAlertException("La ficha no existe", "grade", "idnotfound"));
 
         if (grade.getState() != StateGrade.PENDIENTE && grade.getState() != StateGrade.ACTIVA) {
-            throw new BadRequestAlertException("La ficha no permite esta operación en su estado actual", ENTITY_NAME, "gradeNotOperable");
+            String msg = "No se pueden vincular ni desvincular aprendices en una ficha " + grade.getState().name();
+            throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "gradeNotOperable");
         }
 
-        List<UserProfile> documentProfiles = userProfileRepository.findAllByDocumentNumber(enrollApprenticeVM.getDocumentNumber().trim());
-        if (documentProfiles.size() != 1) {
-            throw new BadRequestAlertException(
-                "El número de documento no identifica a un único aprendiz",
-                ENTITY_NAME,
-                "apprenticeInactive"
-            );
-        }
+        UserProfile student = userProfileRepository
+            .findByDocumentTypeAndDocumentNumber(
+                enrollApprenticeVM.getDocumentTypeId().trim(),
+                enrollApprenticeVM.getDocumentNumber().trim()
+            )
+            .orElseThrow(() -> new BadRequestAlertException("Aprendiz no existe o no está activo", ENTITY_NAME, "apprenticeInactive"));
 
-        UserProfile student = documentProfiles.get(0);
         if (student.getUser() == null || !student.getUser().isActivated()) {
             throw new BadRequestAlertException("Aprendiz no existe o no está activo", ENTITY_NAME, "apprenticeInactive");
         }
@@ -155,7 +153,12 @@ public class ApprenticeServiceImpl implements ApprenticeService {
 
         Grade grade = apprentice.getGrade();
         if (grade.getState() != StateGrade.PENDIENTE && grade.getState() != StateGrade.ACTIVA) {
-            throw new BadRequestAlertException("La ficha no permite esta operación en su estado actual", ENTITY_NAME, "gradeNotOperable");
+            String msg = "No se pueden vincular ni desvincular aprendices en una ficha " + grade.getState().name();
+            throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "gradeNotOperable");
+        }
+
+        if (apprentice.getStateAcademic() != StateAcademic.MATRICULADO) {
+            throw new BadRequestAlertException("Este aprendiz ya fue desvinculado de esta ficha", ENTITY_NAME, "apprenticeAlreadyUnlinked");
         }
 
         if (!UNLINK_REASONS.contains(unlinkApprenticeVM.getReason())) {

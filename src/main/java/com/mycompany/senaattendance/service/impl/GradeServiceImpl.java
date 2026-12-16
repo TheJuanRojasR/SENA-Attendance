@@ -311,7 +311,9 @@ public class GradeServiceImpl implements GradeService {
         if (grade.getState() != StateGrade.PENDIENTE && grade.getState() != StateGrade.ACTIVA) {
             throw new BadRequestAlertException("La ficha no se puede aplazar en su estado actual", ENTITY_NAME, "invalidtransition");
         }
+        StateGrade previousState = grade.getState();
         grade.setState(StateGrade.APLAZADA);
+        recordManualStateAudit(grade, previousState);
         return gradeMapper.toDto(gradeRepository.save(grade));
     }
 
@@ -327,7 +329,9 @@ public class GradeServiceImpl implements GradeService {
         if (grade.getState() != StateGrade.APLAZADA) {
             throw new BadRequestAlertException("La ficha no se puede reanudar en su estado actual", ENTITY_NAME, "invalidtransition");
         }
+        StateGrade previousState = grade.getState();
         grade.setState(classifyState(LocalDate.now(clock), grade.getStartDate(), grade.getEndDate()));
+        recordManualStateAudit(grade, previousState);
         return gradeMapper.toDto(gradeRepository.save(grade));
     }
 
@@ -343,8 +347,24 @@ public class GradeServiceImpl implements GradeService {
         if (grade.getState() == StateGrade.CANCELADA) {
             throw new BadRequestAlertException("La ficha ya está cancelada", ENTITY_NAME, "invalidtransition");
         }
+        StateGrade previousState = grade.getState();
         grade.setState(StateGrade.CANCELADA);
+        recordManualStateAudit(grade, previousState);
         return gradeMapper.toDto(gradeRepository.save(grade));
+    }
+
+    private void recordManualStateAudit(Grade grade, StateGrade previousState) {
+        String actor = SecurityUtils.getCurrentUserLogin().orElse("system");
+        grade.setLastModifiedBy(actor);
+        grade.setLastModifiedDate(clock.instant());
+        LOG.info(
+            "AUDIT grade state transition: id={}, code={}, {} -> {}, by={}",
+            grade.getId(),
+            grade.getCode(),
+            previousState,
+            grade.getState(),
+            actor
+        );
     }
 
     /**
@@ -464,6 +484,11 @@ public class GradeServiceImpl implements GradeService {
                     throw new BadRequestAlertException("No se puede modificar una ficha finalizada", ENTITY_NAME, "noteditable");
                 }
             }
+            case CANCELADA -> {
+                if (!changedFields.isEmpty()) {
+                    throw new BadRequestAlertException("No se puede modificar una ficha cancelada", ENTITY_NAME, "noteditable");
+                }
+            }
             case ACTIVA -> {
                 if (changedFields.stream().anyMatch(field -> !ACTIVA_EDITABLE_FIELDS.contains(field))) {
                     throw fieldLocked();
@@ -475,7 +500,7 @@ public class GradeServiceImpl implements GradeService {
                 }
             }
             default -> {
-                // PENDIENTE and CANCELADA accept changes on every editable field.
+                // PENDIENTE accepts changes on every editable field.
             }
         }
         return changedFields;

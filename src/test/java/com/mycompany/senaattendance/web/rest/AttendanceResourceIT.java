@@ -30,6 +30,7 @@ import com.mycompany.senaattendance.domain.enumeration.NotificacionEstado;
 import com.mycompany.senaattendance.domain.enumeration.NotificacionTipo;
 import com.mycompany.senaattendance.domain.enumeration.StateAcademic;
 import com.mycompany.senaattendance.domain.enumeration.StateAttendance;
+import com.mycompany.senaattendance.domain.enumeration.StateGrade;
 import com.mycompany.senaattendance.domain.enumeration.StateTrimester;
 import com.mycompany.senaattendance.repository.AlertaRepository;
 import com.mycompany.senaattendance.repository.ApprenticeRepository;
@@ -60,6 +61,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.domain.Pageable;
@@ -1177,6 +1180,53 @@ class AttendanceResourceIT {
         restAttendanceMockMvc
             .perform(put(SESSION_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(payload)))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = INSTRUCTOR_LOGIN, authorities = AuthoritiesConstants.INSTRUCTOR)
+    void saveSessionWithInactiveClassSectionReturnsBadRequest() throws Exception {
+        classSection.setIsActive(false);
+        classSectionRepository.save(classSection);
+
+        Map<String, Object> payload = sessionPayload(
+            classSection.getId(),
+            sessionDate,
+            List.of(confirmation(firstStudent.getId(), StateAttendance.PRESENTE))
+        );
+
+        restAttendanceMockMvc
+            .perform(put(SESSION_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(payload)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.classSectionInactive"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = StateGrade.class, names = { "PENDIENTE", "APLAZADA", "CANCELADA", "FINALIZADA" })
+    @WithMockUser(username = INSTRUCTOR_LOGIN, authorities = AuthoritiesConstants.INSTRUCTOR)
+    void saveSessionAndPatchStateOnNonActiveGradeReturnBadRequest(StateGrade state) throws Exception {
+        Attendance existing = persistAttendance(classSection, firstStudent, sessionDate, StateAttendance.PRESENTE);
+        grade.setState(state);
+        gradeRepository.save(grade);
+
+        Map<String, Object> sessionPayload = sessionPayload(
+            classSection.getId(),
+            sessionDate,
+            List.of(confirmation(firstStudent.getId(), StateAttendance.FALLA))
+        );
+
+        restAttendanceMockMvc
+            .perform(put(SESSION_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(sessionPayload)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.gradeNotOperable"));
+
+        restAttendanceMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, existing.getId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(statePayload(existing.getId(), StateAttendance.FALLA)))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.gradeNotOperable"));
     }
 
     // -----------------------------------------------------------------

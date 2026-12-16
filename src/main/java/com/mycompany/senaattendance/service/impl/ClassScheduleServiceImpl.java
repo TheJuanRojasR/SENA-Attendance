@@ -18,6 +18,7 @@ import com.mycompany.senaattendance.service.dto.ClassScheduleDTO;
 import com.mycompany.senaattendance.service.mapper.ClassScheduleMapper;
 import com.mycompany.senaattendance.web.rest.errors.BadRequestAlertException;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import org.bson.types.ObjectId;
@@ -247,7 +248,10 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     @Override
     public void delete(String id) {
         LOG.debug("Request to delete ClassSchedule : {}", id);
-        classScheduleRepository.findById(id).ifPresent(classSchedule -> validateTrimesterIsNotClosed(classSchedule.getTrimester()));
+        classScheduleRepository.findById(id).ifPresent(classSchedule -> {
+            validateTrimesterIsNotClosed(classSchedule.getTrimester());
+            validateGradeIsOperable(resolveGrade(resolveClassSection(classSchedule)));
+        });
         classScheduleRepository.deleteById(id);
     }
 
@@ -271,18 +275,20 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
             return;
         }
         if (trimesterService.classify(persistedTrimester) == StateTrimester.CERRADO) {
-            throw new BadRequestAlertException(
-                "No se pueden modificar los horarios: el trimestre ya fue cerrado",
-                ENTITY_NAME,
-                "trimesterClosed"
-            );
+            String trimesterLabel =
+                persistedTrimester.getName() != null && !persistedTrimester.getName().isBlank()
+                    ? "el trimestre " + persistedTrimester.getName()
+                    : "el trimestre";
+            String msg = "No se pueden modificar los horarios: " + trimesterLabel + " ya fue cerrado";
+            throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "trimesterClosed");
         }
     }
 
     /**
      * Validates the UC015 rules that apply to every class schedule write: the session must start
-     * and end on the same day, it must fall inside the jornada (time slot) of its ficha, and it
-     * must not overlap another schedule of the same ficha in the same trimester and weekday.
+     * and end on the same day, its ficha must be operable (PENDIENTE or ACTIVA), it must fall
+     * inside the jornada (time slot) of its ficha, and it must not overlap another schedule of the
+     * same ficha in the same trimester and weekday.
      *
      * @param classSchedule the schedule about to be persisted.
      * @param excludeId the id to exclude from the overlap check, or {@code null} on create.
@@ -291,7 +297,9 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     private void validateSchedule(ClassSchedule classSchedule, String excludeId) {
         validateSameDaySession(classSchedule);
         ClassSection classSection = resolveClassSection(classSchedule);
-        validateWithinJornada(classSchedule, classSection);
+        Grade grade = resolveGrade(classSection);
+        validateGradeIsOperable(grade);
+        validateWithinJornada(classSchedule, grade != null ? grade.getTimeSlot() : null);
         validateNoOverlap(classSchedule, classSection, excludeId);
     }
 
@@ -327,28 +335,44 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
     }
 
     /**
-     * Resolves the jornada (time slot) of the ficha the class section belongs to.
+     * Resolves the ficha (including its eager time slot) of the given class section.
      *
-     * @param classSection the class section whose ficha jornada is resolved.
-     * @return the time slot of the ficha, or {@code null} if the chain cannot be resolved.
+     * @param classSection the class section whose ficha is resolved.
+     * @return the persisted ficha, or {@code null} if the chain cannot be resolved.
      */
-    private TimeSlot resolveJornada(ClassSection classSection) {
+    private Grade resolveGrade(ClassSection classSection) {
         if (classSection == null || classSection.getGrade() == null || classSection.getGrade().getId() == null) {
             return null;
         }
-        return gradeRepository.findOneWithEagerRelationships(classSection.getGrade().getId()).map(Grade::getTimeSlot).orElse(null);
+        return gradeRepository.findOneWithEagerRelationships(classSection.getGrade().getId()).orElse(null);
     }
 
     /**
-     * Rejects a schedule that starts before or ends after the jornada of its ficha. Sessions that
-     * touch a jornada boundary are valid.
+     * Rejects schedule writes on fichas that are not operable (APLAZADA, CANCELADA or FINALIZADA).
+     *
+     * @param grade the resolved ficha, possibly {@code null}.
+     */
+    private void validateGradeIsOperable(Grade grade) {
+        if (grade == null || grade.getState() == null) {
+            return;
+        }
+        if (!grade.getState().isOperable()) {
+            String msg = "No se pueden gestionar horarios en una ficha " + grade.getState().name();
+            throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "gradeNotOperable");
+        }
+    }
+
+    /**
+     * Validates that the single-day session falls inside the jornada of its ficha. When the
+     * jornada crosses midnight ({@code endTime < startTime}, e.g. 22:00–06:00), a same-day session
+     * is valid if it fits completely in the night segment ({@code start >= jornada.start}) or
+     * completely in the early-morning segment ({@code end <= jornada.end}).
      *
      * @param classSchedule the schedule whose times are validated.
-     * @param classSection the class section that resolves the ficha jornada.
+     * @param jornada the time slot of the ficha, possibly {@code null}.
      * @throws BadRequestAlertException if the schedule falls outside the jornada.
      */
-    private void validateWithinJornada(ClassSchedule classSchedule, ClassSection classSection) {
-        TimeSlot jornada = resolveJornada(classSection);
+    private void validateWithinJornada(ClassSchedule classSchedule, TimeSlot jornada) {
         if (
             jornada == null ||
             jornada.getStartTime() == null ||
@@ -358,12 +382,21 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
         ) {
             return;
         }
-        if (classSchedule.getStartTime().isBefore(jornada.getStartTime()) || classSchedule.getEndTime().isAfter(jornada.getEndTime())) {
-            throw new BadRequestAlertException(
-                "El horario debe estar dentro de la jornada de la ficha",
-                ENTITY_NAME,
-                "scheduleOutOfTimeSlot"
-            );
+        LocalTime jStart = jornada.getStartTime();
+        LocalTime jEnd = jornada.getEndTime();
+        LocalTime sStart = classSchedule.getStartTime();
+        LocalTime sEnd = classSchedule.getEndTime();
+
+        boolean crossesMidnight = jEnd.isBefore(jStart);
+        boolean withinJornada = crossesMidnight
+            ? (!sStart.isBefore(jStart) || !sEnd.isAfter(jEnd))
+            : (!sStart.isBefore(jStart) && !sEnd.isAfter(jEnd));
+
+        if (!withinJornada) {
+            String jornadaLabel =
+                jornada.getName() != null && !jornada.getName().isBlank() ? "la jornada " + jornada.getName() : "la jornada";
+            String msg = "El horario debe estar dentro de " + jornadaLabel + " de la ficha";
+            throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "scheduleOutOfTimeSlot");
         }
     }
 
@@ -405,11 +438,18 @@ public class ClassScheduleServiceImpl implements ClassScheduleService {
                     continue;
                 }
                 if (overlaps(classSchedule, other)) {
-                    throw new BadRequestAlertException(
-                        "El horario se solapa con otro horario de la ficha en ese trimestre",
-                        ENTITY_NAME,
-                        "scheduleOverlap"
+                    String subject =
+                        candidateSection.getSubjectName() != null && !candidateSection.getSubjectName().isBlank()
+                            ? candidateSection.getSubjectName()
+                            : "otra materia";
+                    String msg = String.format(
+                        "El horario se solapa con %s: %s de %s a %s",
+                        subject,
+                        other.getDayOfWeek(),
+                        other.getStartTime(),
+                        other.getEndTime()
                     );
+                    throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "scheduleOverlap");
                 }
             }
         }

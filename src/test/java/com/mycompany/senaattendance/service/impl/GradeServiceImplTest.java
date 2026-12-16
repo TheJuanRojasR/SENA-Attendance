@@ -247,7 +247,6 @@ class GradeServiceImplTest {
 
         GradeDTO dto = new GradeDTO();
         dto.setId("g-1");
-        dto.setEndDate(TODAY.plusDays(20));
 
         GradeDTO result = gradeService.partialUpdate(dto).orElseThrow();
 
@@ -620,6 +619,21 @@ class GradeServiceImplTest {
     }
 
     @Test
+    void updateRejectsEveryChangeOnCancelada() {
+        Grade existing = grade("g-1", StateGrade.CANCELADA, TODAY.minusDays(10), TODAY.plusDays(10));
+        Grade incoming = grade("g-1", StateGrade.CANCELADA, TODAY.minusDays(10), TODAY.plusDays(20));
+        GradeDTO dto = toDto(incoming);
+        when(gradeMapper.toEntity(dto)).thenReturn(incoming);
+        when(gradeRepository.findById("g-1")).thenReturn(Optional.of(existing));
+
+        assertThatExceptionOfType(BadRequestAlertException.class)
+            .isThrownBy(() -> gradeService.update(dto))
+            .satisfies(ex -> assertThat(ex.getErrorKey()).isEqualTo("noteditable"));
+
+        verify(gradeRepository, never()).save(any(Grade.class));
+    }
+
+    @Test
     void updateRejectsStartDateChangeOnActiva() {
         Grade existing = grade("g-1", StateGrade.ACTIVA, TODAY.minusDays(10), TODAY.plusDays(10));
         Grade incoming = grade("g-1", StateGrade.ACTIVA, TODAY.plusDays(5), TODAY.plusDays(10));
@@ -792,13 +806,9 @@ class GradeServiceImplTest {
     }
 
     @Test
-    void partialUpdateAllowsEveryChangeOnCancelada() {
-        mockClockAt(TODAY);
+    void partialUpdateRejectsEveryChangeOnCancelada() {
         Grade existing = grade("g-1", StateGrade.CANCELADA, TODAY.minusDays(10), TODAY.plusDays(10));
         stubFindById(existing);
-        stubMapperMerge();
-        stubSaveAndMap(existing);
-        when(gradeRepository.existsByCodeAndIdNot(UPDATED_CODE, "g-1")).thenReturn(false);
 
         GradeDTO dto = new GradeDTO();
         dto.setId("g-1");
@@ -806,11 +816,11 @@ class GradeServiceImplTest {
         dto.setStartDate(TODAY.plusDays(5));
         dto.setEndDate(TODAY.plusDays(40));
 
-        GradeDTO result = gradeService.partialUpdate(dto).orElseThrow();
+        assertThatExceptionOfType(BadRequestAlertException.class)
+            .isThrownBy(() -> gradeService.partialUpdate(dto))
+            .satisfies(ex -> assertThat(ex.getErrorKey()).isEqualTo("noteditable"));
 
-        assertThat(result.getCode()).isEqualTo(UPDATED_CODE);
-        assertThat(result.getState()).isEqualTo(StateGrade.CANCELADA);
-        verify(gradeRepository).save(existing);
+        verify(gradeRepository, never()).save(any(Grade.class));
     }
 
     // -----------------------------------------------------------------
@@ -1052,6 +1062,26 @@ class GradeServiceImplTest {
             .satisfies(ex -> assertThat(ex.getErrorKey()).isEqualTo("idnotfound"));
 
         verify(gradeRepository, never()).save(any(Grade.class));
+    }
+
+    @Test
+    void lifecycleActionsPopulateAuditFields() {
+        mockClockAt(TODAY);
+        Grade grade = grade("g-1", StateGrade.ACTIVA, TODAY.minusDays(10), TODAY.plusDays(10));
+        stubFindById(grade);
+        stubSaveAndMap(grade);
+
+        gradeService.postpone("g-1");
+        assertThat(grade.getLastModifiedBy()).isNotBlank();
+        assertThat(grade.getLastModifiedDate()).isEqualTo(clock.instant());
+
+        gradeService.resume("g-1");
+        assertThat(grade.getState()).isEqualTo(StateGrade.ACTIVA);
+        assertThat(grade.getLastModifiedDate()).isEqualTo(clock.instant());
+
+        gradeService.cancel("g-1");
+        assertThat(grade.getState()).isEqualTo(StateGrade.CANCELADA);
+        assertThat(grade.getLastModifiedDate()).isEqualTo(clock.instant());
     }
 
     // -----------------------------------------------------------------

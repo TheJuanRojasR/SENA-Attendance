@@ -134,7 +134,15 @@ class ApprenticeResourceIT {
      * @return the persisted apprentice profile.
      */
     private UserProfile persistApprenticeProfile(String documentNumber, boolean activated) {
-        return persistApprenticeProfile(documentNumber, activated, UserProfileResourceIT.createEntity().getDocumentType());
+        return persistApprenticeProfile(documentNumber, activated, defaultDocumentType());
+    }
+
+    private DocumentType defaultDocumentType() {
+        if (!insertedDocumentTypes.isEmpty()) {
+            return insertedDocumentTypes.get(0);
+        }
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        return persistDocumentType("DT_" + suffix, "T_" + suffix);
     }
 
     /**
@@ -188,8 +196,15 @@ class ApprenticeResourceIT {
      * @return the persisted document type.
      */
     private DocumentType persistDocumentType(String name) {
+        String compact = name.replaceAll("[^A-Za-z0-9]", "").toUpperCase();
+        String initials = compact.length() > 10 ? compact.substring(0, 10) : compact;
+        return persistDocumentType(name, initials);
+    }
+
+    private DocumentType persistDocumentType(String name, String initials) {
         DocumentType documentType = DocumentTypeResourceIT.createEntity();
         documentType.setName(name);
+        documentType.setInitials(initials);
         documentType = documentTypeRepository.save(documentType);
         insertedDocumentTypes.add(documentType);
         return documentType;
@@ -233,7 +248,14 @@ class ApprenticeResourceIT {
      * @return the request body.
      */
     private Map<String, Object> enrollPayload(String documentNumber, String gradeId) {
+        return enrollPayload(defaultDocumentType().getId(), documentNumber, gradeId);
+    }
+
+    private Map<String, Object> enrollPayload(String documentTypeId, String documentNumber, String gradeId) {
         Map<String, Object> payload = new HashMap<>();
+        if (documentTypeId != null) {
+            payload.put("documentTypeId", documentTypeId);
+        }
         payload.put("documentNumber", documentNumber);
         payload.put("grade", Map.of("id", gradeId));
         return payload;
@@ -290,7 +312,7 @@ class ApprenticeResourceIT {
 
         long databaseSizeBeforeCreate = apprenticeRepository.count();
 
-        Map<String, Object> payload = enrollPayload(DEFAULT_DOCUMENT_NUMBER, grade.getId());
+        Map<String, Object> payload = enrollPayload(student.getDocumentType().getId(), DEFAULT_DOCUMENT_NUMBER, grade.getId());
         // A state sent by the client is ignored: the server always enrolls as MATRICULADO.
         payload.put("stateAcademic", StateAcademic.CANCELADO.name());
 
@@ -350,11 +372,11 @@ class ApprenticeResourceIT {
     }
 
     @Test
-    void enrollWithAmbiguousDocumentNumberIsRejected() throws Exception {
-        // The same number is valid across document types, so it does not identify a single
-        // apprentice: the enrollment must reject it instead of failing with a server error.
-        persistApprenticeProfile(DEFAULT_DOCUMENT_NUMBER, true, persistDocumentType("DOC_TYPE_ONE"));
-        persistApprenticeProfile(DEFAULT_DOCUMENT_NUMBER, true, persistDocumentType("DOC_TYPE_TWO"));
+    void enrollDisambiguatesByDocumentTypeId() throws Exception {
+        DocumentType typeOne = persistDocumentType("DOC_TYPE_ONE", "DT1");
+        DocumentType typeTwo = persistDocumentType("DOC_TYPE_TWO", "DT2");
+        persistApprenticeProfile(DEFAULT_DOCUMENT_NUMBER, true, typeOne);
+        UserProfile studentTwo = persistApprenticeProfile(DEFAULT_DOCUMENT_NUMBER, true, typeTwo);
         Grade grade = persistGrade("UC00810", StateGrade.ACTIVA);
 
         long databaseSizeBeforeCreate = apprenticeRepository.count();
@@ -363,7 +385,40 @@ class ApprenticeResourceIT {
             .perform(
                 post(ENTITY_API_URL)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(om.writeValueAsBytes(enrollPayload(DEFAULT_DOCUMENT_NUMBER, grade.getId())))
+                    .content(om.writeValueAsBytes(enrollPayload(typeTwo.getId(), DEFAULT_DOCUMENT_NUMBER, grade.getId())))
+            )
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.student.id").value(studentTwo.getId()))
+            .andExpect(jsonPath("$.stateAcademic").value(StateAcademic.MATRICULADO.name()));
+
+        assertThat(apprenticeRepository.count()).isEqualTo(databaseSizeBeforeCreate + 1);
+    }
+
+    @Test
+    void enrollWithMissingOrWrongDocumentTypeIdIsRejected() throws Exception {
+        DocumentType registeredType = persistDocumentType("CEDULA_REAL", "CR1");
+        DocumentType wrongType = persistDocumentType("OTRO_TIPO", "OT2");
+        persistApprenticeProfile(DEFAULT_DOCUMENT_NUMBER, true, registeredType);
+        Grade grade = persistGrade("UC00819", StateGrade.ACTIVA);
+
+        long databaseSizeBeforeCreate = apprenticeRepository.count();
+
+        // Missing documentTypeId fails bean validation
+        restApprenticeMockMvc
+            .perform(
+                post(ENTITY_API_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(enrollPayload(null, DEFAULT_DOCUMENT_NUMBER, grade.getId())))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.validation"));
+
+        // Mismatched documentTypeId fails profile resolution with apprenticeInactive
+        restApprenticeMockMvc
+            .perform(
+                post(ENTITY_API_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(enrollPayload(wrongType.getId(), DEFAULT_DOCUMENT_NUMBER, grade.getId())))
             )
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("error.apprenticeInactive"));
@@ -761,5 +816,21 @@ class ApprenticeResourceIT {
                     .content(om.writeValueAsBytes(unlinkPayload(UUID.randomUUID().toString(), StateAcademic.CANCELADO)))
             )
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unlinkAlreadyUnlinkedApprenticeIsRejected() throws Exception {
+        UserProfile student = persistApprenticeProfile(DEFAULT_DOCUMENT_NUMBER, true);
+        Grade grade = persistGrade("UC00820", StateGrade.ACTIVA);
+        Apprentice apprentice = persistEnrollment(student, grade, StateAcademic.RETIRO_VOLUNTARIO);
+
+        restApprenticeMockMvc
+            .perform(
+                patch(ENTITY_API_URL + "/unlinked")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(unlinkPayload(apprentice.getId(), StateAcademic.CANCELADO)))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.apprenticeAlreadyUnlinked"));
     }
 }

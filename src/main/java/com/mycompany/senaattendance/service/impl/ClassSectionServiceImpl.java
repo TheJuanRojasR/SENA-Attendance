@@ -291,11 +291,8 @@ public class ClassSectionServiceImpl implements ClassSectionService {
             return;
         }
         if (!persistedGrade.getState().isOperable()) {
-            throw new BadRequestAlertException(
-                "No se pueden crear ni modificar materias en una ficha en su estado actual",
-                ENTITY_NAME,
-                "gradeNotOperable"
-            );
+            String msg = "No se pueden crear ni modificar materias en una ficha " + persistedGrade.getState().name();
+            throw new BadRequestAlertException(msg, msg, ENTITY_NAME, "gradeNotOperable");
         }
     }
 

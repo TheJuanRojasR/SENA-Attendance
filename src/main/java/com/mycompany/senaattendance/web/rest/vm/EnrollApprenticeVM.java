@@ -21,6 +21,9 @@ import jakarta.validation.constraints.Size;
 public class EnrollApprenticeVM {
 
     @NotBlank
+    private String documentTypeId;
+
+    @NotBlank
     @Size(min = 1, max = 30)
     @Pattern(regexp = "\\d+")
     private String documentNumber;
@@ -31,6 +34,14 @@ public class EnrollApprenticeVM {
 
     public EnrollApprenticeVM() {
         // Empty constructor needed for Jackson.
+    }
+
+    public String getDocumentTypeId() {
+        return documentTypeId;
+    }
+
+    public void setDocumentTypeId(String documentTypeId) {
+        this.documentTypeId = documentTypeId;
     }
 
     public String getDocumentNumber() {
@@ -51,6 +62,8 @@ public class EnrollApprenticeVM {
 
     @Override
     public String toString() {
-        return "EnrollApprenticeVM{documentNumber='" + documentNumber + "', grade=" + grade + "}";
+        return (
+            "EnrollApprenticeVM{documentTypeId='" + documentTypeId + "', documentNumber='" + documentNumber + "', grade=" + grade + "}"
+        );
     }
 }
