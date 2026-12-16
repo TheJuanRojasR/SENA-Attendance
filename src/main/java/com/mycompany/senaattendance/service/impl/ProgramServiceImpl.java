@@ -81,7 +81,13 @@ public class ProgramServiceImpl implements ProgramService {
             Program existingProgram = optionalProgram.get();
             program.setCreatedBy(existingProgram.getCreatedBy());
             program.setCreatedDate(existingProgram.getCreatedDate());
+            if (program.getStatus() == null) {
+                program.setStatus(existingProgram.getStatus() != null ? existingProgram.getStatus() : Boolean.TRUE);
+            }
         } else {
+            if (program.getStatus() == null) {
+                program.setStatus(Boolean.TRUE);
+            }
             program.setCreatedDate(Instant.now());
             Optional<String> currentUserLogin = SecurityUtils.getCurrentUserLogin();
             if (currentUserLogin.isPresent()) {
@@ -215,6 +221,15 @@ public class ProgramServiceImpl implements ProgramService {
      *                                  non-digit characters.
      */
     private void validatePatchFieldValues(ProgramDTO programDTO) {
+        if (programDTO.getName() != null && programDTO.getName().trim().length() > 200) {
+            throw new BadRequestAlertException("El nombre no puede superar 200 caracteres", ENTITY_NAME, "validation");
+        }
+        if (programDTO.getInitials() != null && programDTO.getInitials().trim().length() > 10) {
+            throw new BadRequestAlertException("Las iniciales no pueden superar 10 caracteres", ENTITY_NAME, "validation");
+        }
+        if (programDTO.getCode() != null && programDTO.getCode().trim().length() > 30) {
+            throw new BadRequestAlertException("El código no puede superar 30 caracteres", ENTITY_NAME, "validation");
+        }
         if (programDTO.getTrimesters() != null && (programDTO.getTrimesters() < 1 || programDTO.getTrimesters() > 12)) {
             throw new BadRequestAlertException("La cantidad de trimestres debe estar entre 1 y 12", ENTITY_NAME, "trimestersoutofrange");
         }

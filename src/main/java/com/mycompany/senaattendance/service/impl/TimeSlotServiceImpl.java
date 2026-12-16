@@ -73,7 +73,13 @@ public class TimeSlotServiceImpl implements TimeSlotService {
             TimeSlot existingTimeSlot = optionalTimeSlot.get();
             timeSlot.setCreatedBy(existingTimeSlot.getCreatedBy());
             timeSlot.setCreatedDate(existingTimeSlot.getCreatedDate());
+            if (timeSlot.getIsActive() == null) {
+                timeSlot.setIsActive(existingTimeSlot.getIsActive() != null ? existingTimeSlot.getIsActive() : Boolean.TRUE);
+            }
         } else {
+            if (timeSlot.getIsActive() == null) {
+                timeSlot.setIsActive(Boolean.TRUE);
+            }
             timeSlot.setCreatedDate(Instant.now());
             Optional<String> currentUserLogin = SecurityUtils.getCurrentUserLogin();
             if (currentUserLogin.isPresent()) {
@@ -88,6 +94,9 @@ public class TimeSlotServiceImpl implements TimeSlotService {
     @Override
     public Optional<TimeSlotDTO> partialUpdate(TimeSlotDTO timeSlotDTO) {
         LOG.debug("Request to partially update TimeSlot : {}", timeSlotDTO);
+        if (timeSlotDTO.getName() != null && (timeSlotDTO.getName().isBlank() || timeSlotDTO.getName().trim().length() > 50)) {
+            throw new BadRequestAlertException("Invalid name", "timeSlot", "validation");
+        }
 
         return timeSlotRepository
             .findById(timeSlotDTO.getId())

@@ -52,10 +52,8 @@ public class DocumentTypeServiceImpl implements DocumentTypeService {
         validateAndNormalizeName(documentType, null);
         validateAndNormalizeInitials(documentType, null);
 
-        // Los tipos nuevos nacen activos
-        if (documentType.getIsActive() == null) {
-            documentType.setIsActive(Boolean.TRUE);
-        }
+        // Los tipos nuevos nacen activos (UC022)
+        documentType.setIsActive(Boolean.TRUE);
 
         // Inserta la fecha de creación
         documentType.setCreatedDate(Instant.now());
@@ -104,6 +102,15 @@ public class DocumentTypeServiceImpl implements DocumentTypeService {
     @Override
     public Optional<DocumentTypeDTO> partialUpdate(DocumentTypeDTO documentTypeDTO) {
         LOG.debug("Request to partially update DocumentType : {}", documentTypeDTO);
+        if (documentTypeDTO.getName() != null && (documentTypeDTO.getName().isBlank() || documentTypeDTO.getName().trim().length() > 30)) {
+            throw new BadRequestAlertException("Invalid name", "documentType", "validation");
+        }
+        if (
+            documentTypeDTO.getInitials() != null &&
+            (documentTypeDTO.getInitials().isBlank() || documentTypeDTO.getInitials().trim().length() > 10)
+        ) {
+            throw new BadRequestAlertException("Invalid initials", "documentType", "validation");
+        }
 
         return documentTypeRepository
             .findById(documentTypeDTO.getId())

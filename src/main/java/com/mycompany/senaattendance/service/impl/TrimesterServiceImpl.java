@@ -119,6 +119,9 @@ public class TrimesterServiceImpl implements TrimesterService {
 
         trimesterDTO.setStatus(null);
         sanitizeBlankPatchFields(trimesterDTO);
+        if (trimesterDTO.getName() != null && trimesterDTO.getName().trim().length() > 30) {
+            throw new BadRequestAlertException("El nombre no puede superar 30 caracteres", ENTITY_NAME, "validation");
+        }
         boolean hasFields = hasPatchFields(trimesterDTO);
 
         return trimesterRepository
@@ -151,27 +154,13 @@ public class TrimesterServiceImpl implements TrimesterService {
 
     @Override
     public Page<TrimesterDTO> search(String searchTerm, StateTrimester status, Pageable pageable) {
-        LOG.debug("Request to search Trimesters with term: {}, status: {}", searchTerm, status);
+        return search(searchTerm, status, null, null, pageable);
+    }
 
-        boolean hasTerm = searchTerm != null && !searchTerm.isBlank();
-        boolean year = hasTerm && searchTerm.matches("\\d{4}");
-
-        Page<Trimester> page;
-        if (year && status != null) {
-            page = trimesterRepository.searchByStartDateYearAndStatus(Integer.valueOf(searchTerm), status, pageable);
-        } else if (year) {
-            page = trimesterRepository.searchByStartDateYear(Integer.valueOf(searchTerm), pageable);
-        } else if (hasTerm && status != null) {
-            page = trimesterRepository.searchByNameAndStatus(searchTerm, status, pageable);
-        } else if (hasTerm) {
-            page = trimesterRepository.searchByName(searchTerm, pageable);
-        } else if (status != null) {
-            page = trimesterRepository.findByStatus(status, pageable);
-        } else {
-            page = trimesterRepository.findAll(pageable);
-        }
-
-        return page.map(trimesterMapper::toDto);
+    @Override
+    public Page<TrimesterDTO> search(String searchTerm, StateTrimester status, LocalDate from, LocalDate to, Pageable pageable) {
+        LOG.debug("Request to search Trimesters with term: {}, status: {}, from: {}, to: {}", searchTerm, status, from, to);
+        return trimesterRepository.searchByCriteria(searchTerm, status, from, to, pageable).map(trimesterMapper::toDto);
     }
 
     @Override
@@ -233,17 +222,15 @@ public class TrimesterServiceImpl implements TrimesterService {
     }
 
     /**
-     * Validates the creation rules of UC-014 (use-cases.md:674-677) for a new trimester,
-     * throwing a {@code BadRequestAlertException} subclass on failure. The checks run in
-     * this order: date order, end date not in the past, start date from tomorrow onward,
-     * and no overlap. Date order is checked first so a malformed range fails before any
-     * repository query.
+     * Validates the creation rules of UC-014 for a new trimester, throwing a
+     * {@code BadRequestAlertException} subclass on failure. The checks run in this order:
+     * date order, end date not in the past, start date from today onward, and no overlap.
      *
      * @param trimester the trimester to validate.
      * @param today the reference day.
      * @throws TrimesterDatesOrderException if {@code startDate >= endDate}.
      * @throws TrimesterEndDateInPastException if {@code endDate < today}.
-     * @throws TrimesterStartDateMustBeFutureException if {@code startDate <= today}.
+     * @throws BadRequestAlertException with key {@code startdateinpast} if {@code startDate < today}.
      * @throws TrimesterDatesOverlapException if the range overlaps an existing trimester.
      */
     private void validateCreationDatesAndOverlap(Trimester trimester, LocalDate today) {
@@ -255,11 +242,12 @@ public class TrimesterServiceImpl implements TrimesterService {
         if (end.isBefore(today)) {
             throw new TrimesterEndDateInPastException();
         }
-        if (!start.isAfter(today)) {
-            throw new TrimesterStartDateMustBeFutureException();
+        if (start.isBefore(today)) {
+            throw new BadRequestAlertException("La fecha de inicio no puede ser anterior a hoy", ENTITY_NAME, "startdateinpast");
         }
-        if (!trimesterRepository.findAllOverlapping(start, end).isEmpty()) {
-            throw new TrimesterDatesOverlapException();
+        List<Trimester> overlapping = trimesterRepository.findAllOverlapping(start, end);
+        if (!overlapping.isEmpty()) {
+            throw new TrimesterDatesOverlapException(overlapping.get(0).getName());
         }
     }
 
@@ -386,8 +374,9 @@ public class TrimesterServiceImpl implements TrimesterService {
         if (!start.isBefore(end)) {
             throw new TrimesterDatesOrderException();
         }
-        if (!trimesterRepository.findAllOverlappingExcluding(start, end, trimester.getId()).isEmpty()) {
-            throw new TrimesterDatesOverlapException();
+        List<Trimester> overlapping = trimesterRepository.findAllOverlappingExcluding(start, end, trimester.getId());
+        if (!overlapping.isEmpty()) {
+            throw new TrimesterDatesOverlapException(overlapping.get(0).getName());
         }
     }
 }

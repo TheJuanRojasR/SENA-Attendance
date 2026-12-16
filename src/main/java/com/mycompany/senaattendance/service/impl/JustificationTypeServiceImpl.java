@@ -93,6 +93,15 @@ public class JustificationTypeServiceImpl implements JustificationTypeService {
     @Override
     public Optional<JustificationTypeDTO> partialUpdate(JustificationTypeDTO justificationTypeDTO) {
         LOG.debug("Request to partially update JustificationType : {}", justificationTypeDTO);
+        if (
+            justificationTypeDTO.getName() != null &&
+            (justificationTypeDTO.getName().isBlank() || justificationTypeDTO.getName().trim().length() > 100)
+        ) {
+            throw new BadRequestAlertException("Invalid name", "justificationType", "validation");
+        }
+        if (justificationTypeDTO.getLimitPerTrimester() != null && justificationTypeDTO.getLimitPerTrimester() < 1) {
+            throw new BadRequestAlertException("El límite debe ser un número mayor a 0", "justificationType", "validation");
+        }
 
         return justificationTypeRepository
             .findById(justificationTypeDTO.getId())

@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
  * Spring Data MongoDB repository for the Trimester entity.
  */
 @Repository
-public interface TrimesterRepository extends MongoRepository<Trimester, String> {
+public interface TrimesterRepository extends MongoRepository<Trimester, String>, TrimesterRepositoryCustom {
     // ------- SEARCH TRIMESTER BY NAME -------
     @Query("{ 'name': { $regex: ?0, $options: 'i' } }")
     Page<Trimester> searchByName(String name, Pageable pageable);

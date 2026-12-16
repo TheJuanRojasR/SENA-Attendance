@@ -72,7 +72,13 @@ public class ModalityServiceImpl implements ModalityService {
             Modality existingModality = optionalModality.get();
             modality.setCreatedBy(existingModality.getCreatedBy());
             modality.setCreatedDate(existingModality.getCreatedDate());
+            if (modality.getIsActive() == null) {
+                modality.setIsActive(existingModality.getIsActive() != null ? existingModality.getIsActive() : Boolean.TRUE);
+            }
         } else {
+            if (modality.getIsActive() == null) {
+                modality.setIsActive(Boolean.TRUE);
+            }
             modality.setCreatedDate(Instant.now());
             Optional<String> currentUserLogin = SecurityUtils.getCurrentUserLogin();
             if (currentUserLogin.isPresent()) {
@@ -87,6 +93,9 @@ public class ModalityServiceImpl implements ModalityService {
     @Override
     public Optional<ModalityDTO> partialUpdate(ModalityDTO modalityDTO) {
         LOG.debug("Request to partially update Modality : {}", modalityDTO);
+        if (modalityDTO.getName() != null && (modalityDTO.getName().isBlank() || modalityDTO.getName().trim().length() > 50)) {
+            throw new BadRequestAlertException("Invalid name", "modality", "validation");
+        }
 
         return modalityRepository
             .findById(modalityDTO.getId())

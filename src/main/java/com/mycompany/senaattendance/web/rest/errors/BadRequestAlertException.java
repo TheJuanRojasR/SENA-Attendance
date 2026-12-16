@@ -48,12 +48,26 @@ public class BadRequestAlertException extends ErrorResponseException {
     }
 
     public BadRequestAlertException(URI type, String defaultMessage, String entityName, String errorKey) {
+        this(type, defaultMessage, null, entityName, errorKey);
+    }
+
+    /**
+     * Builds the exception with custom problem type, title and detail.
+     *
+     * @param type the RFC7807 problem type URI.
+     * @param defaultMessage the problem title.
+     * @param detail the human readable detail.
+     * @param entityName the entity the error belongs to.
+     * @param errorKey the i18n key suffix exposed as {@code error.<key>}.
+     */
+    public BadRequestAlertException(URI type, String defaultMessage, String detail, String entityName, String errorKey) {
         super(
             HttpStatus.BAD_REQUEST,
             ProblemDetailWithCauseBuilder.instance()
                 .withStatus(HttpStatus.BAD_REQUEST.value())
                 .withType(type)
                 .withTitle(defaultMessage)
+                .withDetail(detail)
                 .withProperty("message", "error." + errorKey)
                 .withProperty("params", entityName)
                 .build(),

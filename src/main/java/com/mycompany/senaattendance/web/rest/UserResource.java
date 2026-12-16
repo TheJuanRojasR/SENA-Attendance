@@ -243,7 +243,7 @@ public class UserResource {
         String documentNumber = userActivatedVM.getDocumentNumber();
         boolean activated = userActivatedVM.getActivated();
         LOG.debug("REST request to set activated={} for User by document number: {}", activated, documentNumber);
-        AdminUserDTO updatedUser = userService.setUserActivated(documentNumber, activated);
+        AdminUserDTO updatedUser = userService.setUserActivated(userActivatedVM.getDocumentTypeId(), documentNumber, activated);
         return ResponseEntity.ok()
             .headers(
                 HeaderUtil.createAlert(
@@ -272,7 +272,7 @@ public class UserResource {
         String documentNumber = credentialsVM.getDocumentNumber();
         LOG.debug("REST request to resend the access credentials to User by document number: {}", documentNumber);
 
-        User user = credentialsResendService.resend(documentNumber);
+        User user = credentialsResendService.resend(credentialsVM.getDocumentTypeId(), documentNumber);
 
         return ResponseEntity.ok()
             .headers(HeaderUtil.createAlert(applicationName, "userManagement.credentialsresent", user.getLogin()))

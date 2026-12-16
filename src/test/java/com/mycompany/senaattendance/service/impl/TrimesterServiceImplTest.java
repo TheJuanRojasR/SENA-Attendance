@@ -3,7 +3,6 @@ package com.mycompany.senaattendance.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
@@ -103,8 +102,8 @@ class TrimesterServiceImplTest {
     }
 
     @Test
-    void searchYearTermDelegatesToStartDateYear() {
-        when(trimesterRepository.searchByStartDateYear(eq(2025), eq(pageable))).thenReturn(pageOf(trimester));
+    void searchYearTermDelegatesToSearchByCriteria() {
+        when(trimesterRepository.searchByCriteria("2025", null, null, null, pageable)).thenReturn(pageOf(trimester));
         when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
 
         Page<TrimesterDTO> result = trimesterService.search("2025", null, pageable);
@@ -112,113 +111,110 @@ class TrimesterServiceImplTest {
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getName()).isEqualTo(NAME);
         assertThat(result.getTotalElements()).isEqualTo(1);
-        verify(trimesterRepository).searchByStartDateYear(2025, pageable);
-        verify(trimesterRepository, never()).searchByName(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        verify(trimesterRepository, never()).findAll(pageable);
+        verify(trimesterRepository).searchByCriteria("2025", null, null, null, pageable);
     }
 
     @Test
-    void searchYearTermWithStatusDelegatesToStartDateYearAndStatus() {
-        when(trimesterRepository.searchByStartDateYearAndStatus(2025, StateTrimester.ACTIVO, pageable)).thenReturn(pageOf(trimester));
+    void searchYearTermWithStatusDelegatesToSearchByCriteria() {
+        when(trimesterRepository.searchByCriteria("2025", StateTrimester.ACTIVO, null, null, pageable)).thenReturn(pageOf(trimester));
         when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
 
         Page<TrimesterDTO> result = trimesterService.search("2025", StateTrimester.ACTIVO, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getStatus()).isEqualTo(StateTrimester.ACTIVO);
-        verify(trimesterRepository).searchByStartDateYearAndStatus(2025, StateTrimester.ACTIVO, pageable);
-        verify(trimesterRepository, never()).searchByNameAndStatus(
-            org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.any()
-        );
+        verify(trimesterRepository).searchByCriteria("2025", StateTrimester.ACTIVO, null, null, pageable);
     }
 
     @Test
-    void searchNameTermDelegatesToName() {
-        when(trimesterRepository.searchByName(NAME, pageable)).thenReturn(pageOf(trimester));
+    void searchNameTermDelegatesToSearchByCriteria() {
+        when(trimesterRepository.searchByCriteria(NAME, null, null, null, pageable)).thenReturn(pageOf(trimester));
         when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
 
         Page<TrimesterDTO> result = trimesterService.search(NAME, null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getName()).isEqualTo(NAME);
-        verify(trimesterRepository).searchByName(NAME, pageable);
-        verify(trimesterRepository, never()).searchByStartDateYear(anyInt(), org.mockito.ArgumentMatchers.any());
-        verify(trimesterRepository, never()).findAll(pageable);
+        verify(trimesterRepository).searchByCriteria(NAME, null, null, null, pageable);
     }
 
     @Test
-    void searchNameTermWithStatusDelegatesToNameAndStatus() {
-        when(trimesterRepository.searchByNameAndStatus(NAME, StateTrimester.CERRADO, pageable)).thenReturn(pageOf(trimester));
+    void searchNameTermWithStatusDelegatesToSearchByCriteria() {
+        when(trimesterRepository.searchByCriteria(NAME, StateTrimester.CERRADO, null, null, pageable)).thenReturn(pageOf(trimester));
         when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
 
         Page<TrimesterDTO> result = trimesterService.search(NAME, StateTrimester.CERRADO, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getName()).isEqualTo(NAME);
-        verify(trimesterRepository).searchByNameAndStatus(NAME, StateTrimester.CERRADO, pageable);
-        verify(trimesterRepository, never()).findByStatus(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(trimesterRepository).searchByCriteria(NAME, StateTrimester.CERRADO, null, null, pageable);
     }
 
     @Test
-    void searchBlankTermWithActiveStatusDelegatesToFindByStatus() {
-        when(trimesterRepository.findByStatus(StateTrimester.ACTIVO, pageable)).thenReturn(pageOf(trimester));
+    void searchBlankTermWithActiveStatusDelegatesToSearchByCriteria() {
+        when(trimesterRepository.searchByCriteria("", StateTrimester.ACTIVO, null, null, pageable)).thenReturn(pageOf(trimester));
         when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
 
         Page<TrimesterDTO> result = trimesterService.search("", StateTrimester.ACTIVO, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getStatus()).isEqualTo(StateTrimester.ACTIVO);
-        verify(trimesterRepository).findByStatus(StateTrimester.ACTIVO, pageable);
-        verify(trimesterRepository, never()).searchByName(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        verify(trimesterRepository, never()).findAll(pageable);
+        verify(trimesterRepository).searchByCriteria("", StateTrimester.ACTIVO, null, null, pageable);
     }
 
     @Test
-    void searchBlankTermWithClosedStatusDelegatesToFindByStatus() {
+    void searchBlankTermWithClosedStatusDelegatesToSearchByCriteria() {
         Trimester inactive = new Trimester()
             .id("t-2")
             .name(NAME2)
             .startDate(LocalDate.of(2025, 1, 1))
             .endDate(LocalDate.of(2025, 12, 31))
             .status(StateTrimester.CERRADO);
-        when(trimesterRepository.findByStatus(StateTrimester.CERRADO, pageable)).thenReturn(pageOf(inactive));
+        when(trimesterRepository.searchByCriteria("", StateTrimester.CERRADO, null, null, pageable)).thenReturn(pageOf(inactive));
         when(trimesterMapper.toDto(inactive)).thenReturn(toDto(inactive));
 
         Page<TrimesterDTO> result = trimesterService.search("", StateTrimester.CERRADO, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getStatus()).isEqualTo(StateTrimester.CERRADO);
-        verify(trimesterRepository).findByStatus(StateTrimester.CERRADO, pageable);
-        verify(trimesterRepository, never()).searchByName(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        verify(trimesterRepository, never()).findAll(pageable);
+        verify(trimesterRepository).searchByCriteria("", StateTrimester.CERRADO, null, null, pageable);
     }
 
     @Test
-    void searchBlankOrNullTermWithoutStatusDelegatesToFindAll() {
-        when(trimesterRepository.findAll(pageable)).thenReturn(pageOf(trimester));
+    void searchBlankOrNullTermWithoutStatusDelegatesToSearchByCriteria() {
+        when(trimesterRepository.searchByCriteria("   ", null, null, null, pageable)).thenReturn(pageOf(trimester));
         when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
 
         Page<TrimesterDTO> result = trimesterService.search("   ", null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getTotalElements()).isEqualTo(1);
-        verify(trimesterRepository).findAll(pageable);
-        verify(trimesterRepository, never()).searchByName(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(trimesterRepository).searchByCriteria("   ", null, null, null, pageable);
     }
 
     @Test
-    void searchTwoDigitTermIsTreatedAsNameNotYear() {
-        when(trimesterRepository.searchByName("25", pageable)).thenReturn(pageOf(trimester));
+    void searchTwoDigitTermDelegatesToSearchByCriteria() {
+        when(trimesterRepository.searchByCriteria("25", null, null, null, pageable)).thenReturn(pageOf(trimester));
         when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
 
         Page<TrimesterDTO> result = trimesterService.search("25", null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getName()).isEqualTo(NAME);
-        verify(trimesterRepository).searchByName("25", pageable);
-        verify(trimesterRepository, never()).searchByStartDateYear(anyInt(), org.mockito.ArgumentMatchers.any());
+        verify(trimesterRepository).searchByCriteria("25", null, null, null, pageable);
+    }
+
+    @Test
+    void searchWithDateRangeForwardsFromAndTo() {
+        LocalDate from = LocalDate.of(2026, 1, 1);
+        LocalDate to = LocalDate.of(2026, 6, 30);
+        when(trimesterRepository.searchByCriteria(NAME, StateTrimester.ACTIVO, from, to, pageable)).thenReturn(pageOf(trimester));
+        when(trimesterMapper.toDto(trimester)).thenReturn(toDto(trimester));
+
+        Page<TrimesterDTO> result = trimesterService.search(NAME, StateTrimester.ACTIVO, from, to, pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        verify(trimesterRepository).searchByCriteria(NAME, StateTrimester.ACTIVO, from, to, pageable);
     }
 
     // -----------------------------------------------------------------
@@ -259,14 +255,35 @@ class TrimesterServiceImplTest {
     }
 
     @Test
-    void saveWithStartTodayThrowsTrimesterStartDateMustBeFutureException() {
+    void saveWithStartTodaySucceedsAsActivo() {
         LocalDate today = LocalDate.of(2026, 3, 10);
         mockClockAt(today);
         Trimester t = new Trimester().id("t-new").name(NAME).startDate(today).endDate(today.plusDays(30)).status(null);
         TrimesterDTO dto = toDto(t);
+        stubSaveSuccess(t, dto);
+
+        TrimesterDTO result = trimesterService.save(dto);
+
+        assertThat(result.getStatus()).isEqualTo(StateTrimester.ACTIVO);
+        assertThat(t.getStatus()).isEqualTo(StateTrimester.ACTIVO);
+        verify(trimesterRepository).save(t);
+    }
+
+    @Test
+    void saveWithStartBeforeTodayThrowsBadRequestStartDateInPast() {
+        LocalDate today = LocalDate.of(2026, 3, 10);
+        mockClockAt(today);
+        Trimester t = new Trimester().id("t-new").name(NAME).startDate(today.minusDays(1)).endDate(today.plusDays(30)).status(null);
+        TrimesterDTO dto = toDto(t);
         when(trimesterMapper.toEntity(dto)).thenReturn(t);
 
-        assertThatThrownBy(() -> trimesterService.save(dto)).isInstanceOf(TrimesterStartDateMustBeFutureException.class);
+        assertThatThrownBy(() -> trimesterService.save(dto))
+            .isInstanceOf(com.mycompany.senaattendance.web.rest.errors.BadRequestAlertException.class)
+            .satisfies(ex ->
+                assertThat(((com.mycompany.senaattendance.web.rest.errors.BadRequestAlertException) ex).getErrorKey()).isEqualTo(
+                    "startdateinpast"
+                )
+            );
         verify(trimesterRepository, never()).findAllOverlapping(any(), any());
         verify(trimesterRepository, never()).save(any());
     }

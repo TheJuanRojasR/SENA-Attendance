@@ -1,8 +1,8 @@
 package com.mycompany.senaattendance.web.rest.vm;
 
 import com.mycompany.senaattendance.service.dto.AdminUserDTO;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -35,10 +35,12 @@ public class AdminCreateUserVM extends AdminUserDTO {
 
     @NotNull
     @Size(min = 1, max = 20)
+    @Pattern(regexp = "\\d+")
     private String documentNumber;
 
     @NotNull
     @Size(min = 1, max = 20)
+    @Pattern(regexp = "\\d{10}")
     private String phoneNumber;
 
     @NotNull

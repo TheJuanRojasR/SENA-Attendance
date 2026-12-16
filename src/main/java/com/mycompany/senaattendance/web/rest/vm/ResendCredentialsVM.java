@@ -13,12 +13,22 @@ import jakarta.validation.constraints.Size;
  */
 public class ResendCredentialsVM {
 
+    private String documentTypeId;
+
     @NotBlank
     @Size(min = 1, max = 15)
     private String documentNumber;
 
     public ResendCredentialsVM() {
         // Empty constructor needed for Jackson.
+    }
+
+    public String getDocumentTypeId() {
+        return documentTypeId;
+    }
+
+    public void setDocumentTypeId(String documentTypeId) {
+        this.documentTypeId = documentTypeId;
     }
 
     public String getDocumentNumber() {
@@ -31,6 +41,6 @@ public class ResendCredentialsVM {
 
     @Override
     public String toString() {
-        return "ResendCredentialsVM{documentNumber='" + documentNumber + "'}";
+        return "ResendCredentialsVM{documentTypeId='" + documentTypeId + "', documentNumber='" + documentNumber + "'}";
     }
 }

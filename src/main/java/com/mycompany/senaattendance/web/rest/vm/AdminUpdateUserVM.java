@@ -1,6 +1,7 @@
 package com.mycompany.senaattendance.web.rest.vm;
 
 import com.mycompany.senaattendance.service.dto.AdminUserDTO;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -27,9 +28,11 @@ public class AdminUpdateUserVM extends AdminUserDTO {
     private String secondLastName;
 
     @Size(min = 1, max = 15)
+    @Pattern(regexp = "\\d+")
     private String documentNumber;
 
     @Size(min = 1, max = 20)
+    @Pattern(regexp = "\\d{10}")
     private String phoneNumber;
 
     @Size(min = 1)

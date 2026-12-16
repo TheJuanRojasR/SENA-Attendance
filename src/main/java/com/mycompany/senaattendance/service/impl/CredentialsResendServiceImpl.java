@@ -51,7 +51,12 @@ public class CredentialsResendServiceImpl implements CredentialsResendService {
 
     @Override
     public User resend(String documentNumber) {
-        User user = userService.resendCredentials(documentNumber);
+        return resend(null, documentNumber);
+    }
+
+    @Override
+    public User resend(String documentTypeId, String documentNumber) {
+        User user = userService.resendCredentials(documentTypeId, documentNumber);
         boolean delivered = sendResetMail(user);
         notificacionRepository
             .findFirstByUserAndTipoAndEstadoInOrderByCreatedDateDesc(
@@ -78,7 +83,8 @@ public class CredentialsResendServiceImpl implements CredentialsResendService {
             LOG.warn("Cannot retry the credentials delivery: user '{}' has no resolvable profile", user.getLogin());
             return false;
         }
-        return sendResetMail(userService.resendCredentials(profile.getDocumentNumber()));
+        String documentTypeId = profile.getDocumentType() != null ? profile.getDocumentType().getId() : null;
+        return sendResetMail(userService.resendCredentials(documentTypeId, profile.getDocumentNumber()));
     }
 
     /**

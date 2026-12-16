@@ -3,6 +3,7 @@ package com.mycompany.senaattendance.service;
 import com.mycompany.senaattendance.domain.Trimester;
 import com.mycompany.senaattendance.domain.enumeration.StateTrimester;
 import com.mycompany.senaattendance.service.dto.TrimesterDTO;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -57,6 +58,18 @@ public interface TrimesterService {
      * @return a page of matching trimesters.
      */
     Page<TrimesterDTO> search(String searchTerm, StateTrimester status, Pageable pageable);
+
+    /**
+     * Search and filter trimesters with optional date-range overlap filter (UC014, A2).
+     *
+     * @param searchTerm the term to search for (may be blank).
+     * @param status the status to filter by (may be null for all).
+     * @param from optional inclusive start of date range filter.
+     * @param to optional inclusive end of date range filter.
+     * @param pageable the pagination information.
+     * @return a page of matching trimesters.
+     */
+    Page<TrimesterDTO> search(String searchTerm, StateTrimester status, LocalDate from, LocalDate to, Pageable pageable);
 
     /**
      * Get the "id" trimester.

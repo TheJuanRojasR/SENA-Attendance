@@ -795,6 +795,30 @@ class DocumentTypeResourceIT {
         restDocumentTypeMockMvc.perform(get(ENTITY_API_URL + "/active")).andExpect(status().isOk());
     }
 
+    @Test
+    void createDocumentTypeWithFalseIsActiveForcesTrue() throws Exception {
+        DocumentTypeDTO documentTypeDTO = documentTypeMapper.toDto(documentType);
+        documentTypeDTO.setId(null);
+        documentTypeDTO.setIsActive(false);
+
+        String responseBody = restDocumentTypeMockMvc
+            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(documentTypeDTO)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.isActive").value(true))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        DocumentTypeDTO created = om.readValue(responseBody, DocumentTypeDTO.class);
+        try {
+            assertThat(created.getIsActive()).isTrue();
+        } finally {
+            if (created.getId() != null) {
+                documentTypeRepository.deleteById(created.getId());
+            }
+        }
+    }
+
     protected long getRepositoryCount() {
         return documentTypeRepository.count();
     }

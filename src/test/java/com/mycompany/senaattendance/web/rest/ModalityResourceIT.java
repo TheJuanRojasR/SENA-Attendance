@@ -591,6 +591,36 @@ class ModalityResourceIT {
         restModalityMockMvc.perform(get(ENTITY_API_URL + "/active")).andExpect(status().isOk());
     }
 
+    @Test
+    void putWithoutIsActivePreservesExistingState() throws Exception {
+        modality.setIsActive(true);
+        insertedModality = modalityRepository.save(modality);
+
+        ModalityDTO modalityDTO = modalityMapper.toDto(insertedModality);
+        modalityDTO.setName(UPDATED_NAME);
+        modalityDTO.setIsActive(null);
+
+        restModalityMockMvc
+            .perform(put(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(modalityDTO)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value(UPDATED_NAME))
+            .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    void patchBlankNameReturnsBadRequest() throws Exception {
+        insertedModality = modalityRepository.save(modality);
+
+        ModalityDTO modalityDTO = new ModalityDTO();
+        modalityDTO.setId(insertedModality.getId());
+        modalityDTO.setName("   ");
+
+        restModalityMockMvc
+            .perform(patch(ENTITY_API_URL).contentType("application/merge-patch+json").content(om.writeValueAsBytes(modalityDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.validation"));
+    }
+
     protected long getRepositoryCount() {
         return modalityRepository.count();
     }

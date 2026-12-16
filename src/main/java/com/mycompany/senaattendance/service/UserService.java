@@ -158,21 +158,19 @@ public class UserService {
      */
     @Transactional
     public User resendCredentials(String documentNumber) {
-        String normalized = StringUtils.trimToEmpty(documentNumber);
+        return resendCredentials(null, documentNumber);
+    }
 
-        UserProfile profile = userProfileRepository
-            .findByDocumentNumber(normalized)
-            .orElseThrow(() ->
-                new BadRequestAlertException(
-                    "No user profile found for document number: " + normalized,
-                    "userProfile",
-                    "documentNumberNotFound"
-                )
-            );
+    public User resendCredentials(String documentTypeId, String documentNumber) {
+        UserProfile profile = resolveProfileByDocument(documentTypeId, documentNumber);
 
         User user = profile.getUser();
         if (user == null) {
-            throw new BadRequestAlertException("No user found for document number: " + normalized, "userManagement", "userNotFound");
+            throw new BadRequestAlertException(
+                "No user found for document number: " + StringUtils.trimToEmpty(documentNumber),
+                "userManagement",
+                "userNotFound"
+            );
         }
 
         assignResetKey(user);
@@ -322,8 +320,12 @@ public class UserService {
     public User createUser(AdminCreateUserVM userVM) {
         // ------- RESOLVE DOCUMENT TYPE FIRST (login is derived from it) -------
         DocumentType documentType = resolveDocumentType(userVM.getDocumentTypeId());
+        if (Boolean.FALSE.equals(documentType.getIsActive())) {
+            throw new BadRequestAlertException("El tipo de documento está inactivo", "userProfile", "documentTypeInactive");
+        }
 
-        String login = buildLogin(documentType, userVM.getDocumentNumber());
+        String normalizedDoc = userVM.getDocumentNumber().trim();
+        String login = buildLogin(documentType, normalizedDoc);
 
         userRepository.findOneByLogin(login).ifPresent(existing -> {
             throw new LoginAlreadyUsedException();
@@ -333,7 +335,7 @@ public class UserService {
             throw new EmailAlreadyUsedException();
         });
 
-        userProfileRepository.findByDocumentTypeAndDocumentNumber(documentType.getId(), userVM.getDocumentNumber()).ifPresent(existing -> {
+        userProfileRepository.findByDocumentTypeAndDocumentNumber(documentType.getId(), normalizedDoc).ifPresent(existing -> {
             throw new DocumentNumberAlreadyUsedException("Document number already in use");
         });
 
@@ -470,9 +472,16 @@ public class UserService {
                 // ----- CONDITIONAL document / login re-derivation -----
                 // The login is derived from the whole (documentType, documentNumber) pair, so changing
                 // either of them must re-derive it; the untouched half falls back to the stored value.
+                DocumentType requestedType = null;
+                if (vm.getDocumentTypeId() != null) {
+                    requestedType = resolveDocumentType(vm.getDocumentTypeId());
+                    String currentTypeId = userProfile.getDocumentType() != null ? userProfile.getDocumentType().getId() : null;
+                    if (!requestedType.getId().equals(currentTypeId) && Boolean.FALSE.equals(requestedType.getIsActive())) {
+                        throw new BadRequestAlertException("El tipo de documento está inactivo", "userProfile", "documentTypeInactive");
+                    }
+                }
                 if (vm.getDocumentNumber() != null || vm.getDocumentTypeId() != null) {
-                    DocumentType effectiveType =
-                        vm.getDocumentTypeId() != null ? resolveDocumentType(vm.getDocumentTypeId()) : userProfile.getDocumentType();
+                    DocumentType effectiveType = requestedType != null ? requestedType : userProfile.getDocumentType();
                     String effectiveNumber =
                         vm.getDocumentNumber() != null ? vm.getDocumentNumber().trim() : userProfile.getDocumentNumber();
                     documentNumber = effectiveNumber;
@@ -554,8 +563,8 @@ public class UserService {
                 if (vm.getDocumentNumber() != null) {
                     userProfile.setDocumentNumber(documentNumber);
                 }
-                if (vm.getDocumentTypeId() != null) {
-                    userProfile.setDocumentType(resolveDocumentType(vm.getDocumentTypeId()));
+                if (requestedType != null) {
+                    userProfile.setDocumentType(requestedType);
                 }
                 userProfile.setUser(user);
 
@@ -580,17 +589,13 @@ public class UserService {
      */
     @Transactional
     public AdminUserDTO setUserActivated(String documentNumber, boolean activated) {
-        String normalized = StringUtils.trimToEmpty(documentNumber);
+        return setUserActivated(null, documentNumber, activated);
+    }
 
-        UserProfile profile = userProfileRepository
-            .findByDocumentNumber(normalized)
-            .orElseThrow(() ->
-                new BadRequestAlertException(
-                    "No user profile found for document number: " + normalized,
-                    "userProfile",
-                    "documentNumberNotFound"
-                )
-            );
+    @Transactional
+    public AdminUserDTO setUserActivated(String documentTypeId, String documentNumber, boolean activated) {
+        String normalized = StringUtils.trimToEmpty(documentNumber);
+        UserProfile profile = resolveProfileByDocument(documentTypeId, normalized);
 
         User user = profile.getUser();
         if (user == null) {
@@ -607,6 +612,37 @@ public class UserService {
         userRepository.save(user);
         LOG.debug("Set activated={} for User: {}", activated, user.getLogin());
         return new AdminUserDTO(user);
+    }
+
+    private UserProfile resolveProfileByDocument(String documentTypeId, String documentNumber) {
+        String normalized = StringUtils.trimToEmpty(documentNumber);
+        if (StringUtils.isNotBlank(documentTypeId)) {
+            return userProfileRepository
+                .findByDocumentTypeAndDocumentNumber(documentTypeId.trim(), normalized)
+                .orElseThrow(() ->
+                    new BadRequestAlertException(
+                        "No user profile found for document number: " + normalized,
+                        "userProfile",
+                        "documentNumberNotFound"
+                    )
+                );
+        }
+        List<UserProfile> matches = userProfileRepository.findAllByDocumentNumber(normalized);
+        if (matches.isEmpty()) {
+            throw new BadRequestAlertException(
+                "No user profile found for document number: " + normalized,
+                "userProfile",
+                "documentNumberNotFound"
+            );
+        }
+        if (matches.size() > 1) {
+            throw new BadRequestAlertException(
+                "Existen varios usuarios con ese número de documento; especifica el tipo de documento",
+                "userProfile",
+                "documentNumberAmbiguous"
+            );
+        }
+        return matches.get(0);
     }
 
     /**

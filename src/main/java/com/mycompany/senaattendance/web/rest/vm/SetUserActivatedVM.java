@@ -15,6 +15,8 @@ import jakarta.validation.constraints.Size;
  */
 public class SetUserActivatedVM {
 
+    private String documentTypeId;
+
     @NotBlank
     @Size(min = 1, max = 15)
     private String documentNumber;
@@ -24,6 +26,14 @@ public class SetUserActivatedVM {
 
     public SetUserActivatedVM() {
         // Empty constructor needed for Jackson.
+    }
+
+    public String getDocumentTypeId() {
+        return documentTypeId;
+    }
+
+    public void setDocumentTypeId(String documentTypeId) {
+        this.documentTypeId = documentTypeId;
     }
 
     public String getDocumentNumber() {
@@ -44,6 +54,14 @@ public class SetUserActivatedVM {
 
     @Override
     public String toString() {
-        return "SetUserActivatedVM{documentNumber='" + documentNumber + "', activated=" + activated + "}";
+        return (
+            "SetUserActivatedVM{documentTypeId='" +
+            documentTypeId +
+            "', documentNumber='" +
+            documentNumber +
+            "', activated=" +
+            activated +
+            "}"
+        );
     }
 }

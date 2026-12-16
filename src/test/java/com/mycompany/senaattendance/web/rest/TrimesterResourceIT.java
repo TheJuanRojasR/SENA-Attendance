@@ -252,6 +252,26 @@ class TrimesterResourceIT {
 
     @Test
     @WithMockUser(authorities = AuthoritiesConstants.ADMIN)
+    void createTrimesterStartingTodaySucceedsAsActivo() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("America/Bogota"));
+        TrimesterDTO trimesterDTO = trimesterMapper.toDto(new Trimester().name("Hoy Activo").startDate(today).endDate(today.plusDays(45)));
+
+        var returnedTrimesterDTO = om.readValue(
+            restTrimesterMockMvc
+                .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(trimesterDTO)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            TrimesterDTO.class
+        );
+
+        assertThat(returnedTrimesterDTO.getStatus()).isEqualTo(StateTrimester.ACTIVO);
+        insertedTrimesters.add(trimesterMapper.toEntity(returnedTrimesterDTO));
+    }
+
+    @Test
+    @WithMockUser(authorities = AuthoritiesConstants.ADMIN)
     void createTrimesterWithEqualDatesReturns400() throws Exception {
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
         TrimesterDTO trimesterDTO = trimesterMapper.toDto(new Trimester().name("Iguales").startDate(today).endDate(today));
@@ -292,7 +312,8 @@ class TrimesterResourceIT {
         restTrimesterMockMvc
             .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(exact)))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.type").value("https://www.jhipster.tech/problem/trimester-dates-overlap"));
+            .andExpect(jsonPath("$.type").value("https://www.jhipster.tech/problem/trimester-dates-overlap"))
+            .andExpect(jsonPath("$.detail").value("Las fechas se solapan con el trimestre Existente"));
 
         // contained overlap: new range fully inside the existing range
         TrimesterDTO contained = trimesterMapper.toDto(
@@ -499,6 +520,38 @@ class TrimesterResourceIT {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(header().string("X-Total-Count", "1"))
             .andExpect(jsonPath("$.[*].name").value(hasItem("Primer Trimestre")));
+    }
+
+    @Test
+    void searchTrimestersByDateRange() throws Exception {
+        insertedTrimesters.add(
+            trimesterRepository.save(
+                new Trimester()
+                    .name("Q1 2025")
+                    .startDate(LocalDate.of(2025, 1, 1))
+                    .endDate(LocalDate.of(2025, 3, 31))
+                    .status(StateTrimester.CERRADO)
+            )
+        );
+        insertedTrimesters.add(
+            trimesterRepository.save(
+                new Trimester()
+                    .name("Q2 2025")
+                    .startDate(LocalDate.of(2025, 4, 1))
+                    .endDate(LocalDate.of(2025, 6, 30))
+                    .status(StateTrimester.CERRADO)
+            )
+        );
+
+        restTrimesterMockMvc
+            .perform(
+                get(ENTITY_API_URL + "/search")
+                    .param("from", "2025-04-15")
+                    .param("to", "2025-05-15")
+            )
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Total-Count", "1"))
+            .andExpect(jsonPath("$.[*].name").value(hasItem("Q2 2025")));
     }
 
     @Test

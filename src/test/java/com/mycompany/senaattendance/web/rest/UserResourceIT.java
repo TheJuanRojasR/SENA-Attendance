@@ -26,6 +26,7 @@ import com.mycompany.senaattendance.service.MailService;
 import com.mycompany.senaattendance.service.dto.AdminUserDTO;
 import com.mycompany.senaattendance.web.rest.vm.AdminCreateUserVM;
 import com.mycompany.senaattendance.web.rest.vm.AdminUpdateUserVM;
+import com.mycompany.senaattendance.web.rest.vm.ResendCredentialsVM;
 import com.mycompany.senaattendance.web.rest.vm.SetUserActivatedVM;
 import java.time.LocalDate;
 import java.util.*;
@@ -61,8 +62,8 @@ class UserResourceIT {
     private static final String DEFAULT_LANGKEY = "en";
     private static final String UPDATED_LANGKEY = "fr";
 
-    private static final String DEFAULT_DOCUMENT = "JDOC0001";
-    private static final String UPDATED_DOCUMENT = "JDOC0002";
+    private static final String DEFAULT_DOCUMENT = "10000001";
+    private static final String UPDATED_DOCUMENT = "10000002";
 
     private static final String DEFAULT_PHONE = "3001234567";
     private static final String UPDATED_PHONE = "3007654321";
@@ -140,7 +141,12 @@ class UserResourceIT {
     }
 
     private String seededDocumentTypeId() {
-        return documentTypeRepository.findAll().iterator().next().getId();
+        return documentTypeRepository
+            .findAll()
+            .stream()
+            .findFirst()
+            .orElseGet(() -> documentTypeRepository.save(new DocumentType().name("Cedula Test").initials("CC").isActive(true)))
+            .getId();
     }
 
     /**
@@ -240,7 +246,7 @@ class UserResourceIT {
 
     @Test
     void createUser() throws Exception {
-        String documentNumber = "JDOC0001";
+        String documentNumber = "10000001";
         String expectedLogin = derivedLogin(documentNumber);
         AdminCreateUserVM userVM = new AdminCreateUserVM();
         userVM.setLogin("ignored.create.login");
@@ -285,7 +291,7 @@ class UserResourceIT {
         userVM.setPassword("Passw0rd!");
         userVM.setFirstName("John");
         userVM.setFirstLastName("Doe");
-        userVM.setDocumentNumber("UNKNOWNREJ01");
+        userVM.setDocumentNumber("10000099");
         userVM.setPhoneNumber("3001234567");
         userVM.setDocumentTypeId(seededDocumentTypeId());
         userVM.setRole(UNKNOWN_ROLE);
@@ -309,7 +315,7 @@ class UserResourceIT {
         userVM.setMiddleName("M");
         userVM.setFirstLastName("Doe");
         userVM.setSecondLastName("S");
-        userVM.setDocumentNumber("JDOC0002");
+        userVM.setDocumentNumber("10000002");
         userVM.setPhoneNumber("3001234567");
         userVM.setDocumentTypeId(seededDocumentTypeId());
         userVM.setRole(AuthoritiesConstants.INSTRUCTOR);
@@ -326,8 +332,9 @@ class UserResourceIT {
 
     @Test
     void createUserWithExistingLogin() throws Exception {
-        // the existing user's login must equal the derived login (cc_johndoe) so the collision triggers
-        user.setLogin(derivedLogin(DEFAULT_LOGIN));
+        // the existing user's login must equal the derived login (cc_99990001) so the collision triggers
+        String collidingDoc = "99990001";
+        user.setLogin(derivedLogin(collidingDoc));
         userRepository.save(user);
         int databaseSizeBeforeCreate = userRepository.findAll().size();
 
@@ -339,7 +346,7 @@ class UserResourceIT {
         userVM.setMiddleName("M");
         userVM.setFirstLastName("Doe");
         userVM.setSecondLastName("S");
-        userVM.setDocumentNumber(DEFAULT_LOGIN); // derived login (cc_johndoe) already used
+        userVM.setDocumentNumber(collidingDoc);
         userVM.setPhoneNumber("3001234567");
         userVM.setDocumentTypeId(seededDocumentTypeId());
         userVM.setRole(AuthoritiesConstants.INSTRUCTOR);
@@ -367,7 +374,7 @@ class UserResourceIT {
         userVM.setMiddleName("M");
         userVM.setFirstLastName("Doe");
         userVM.setSecondLastName("S");
-        userVM.setDocumentNumber("JDOC0003");
+        userVM.setDocumentNumber("10000003");
         userVM.setPhoneNumber("3001234567");
         userVM.setDocumentTypeId(seededDocumentTypeId());
         userVM.setRole(AuthoritiesConstants.INSTRUCTOR);
@@ -413,7 +420,7 @@ class UserResourceIT {
     @Test
     void getUserDetailIncludesProfileAndRole() throws Exception {
         User instructor = instructorUser("detail.instr", "detail.instr@example.com");
-        persistedProfile(instructor, "JDETAIL01");
+        persistedProfile(instructor, "10000010");
 
         restUserMockMvc
             .perform(get("/api/admin/users/{login}", instructor.getLogin()))
@@ -426,7 +433,7 @@ class UserResourceIT {
             .andExpect(jsonPath("$.middleName").value("M"))
             .andExpect(jsonPath("$.firstLastName").value("Doe"))
             .andExpect(jsonPath("$.secondLastName").value("S"))
-            .andExpect(jsonPath("$.documentNumber").value("JDETAIL01"))
+            .andExpect(jsonPath("$.documentNumber").value("10000010"))
             .andExpect(jsonPath("$.phoneNumber").value(DEFAULT_PHONE))
             .andExpect(jsonPath("$.documentTypeId").value(seededDocumentTypeId()))
             .andExpect(jsonPath("$.role").value(AuthoritiesConstants.INSTRUCTOR))
@@ -519,20 +526,20 @@ class UserResourceIT {
 
     @Test
     void updateUserChangesDocumentTypeRecalculatesLogin() throws Exception {
-        User target = persistedUserWithProfile("TYPECHG01", "type.chg@example.com");
+        User target = persistedUserWithProfile("10000020", "type.chg@example.com");
         DocumentType otherType = documentTypeRepository
             .findAll()
             .stream()
             .filter(dt -> !dt.getId().equals(seededDocumentTypeId()))
             .findFirst()
-            .orElseThrow();
+            .orElseGet(() -> documentTypeRepository.save(new DocumentType().name("Tarjeta Test").initials("TI").isActive(true)));
 
         AdminUpdateUserVM vm = new AdminUpdateUserVM();
         vm.setId(target.getId());
         vm.setDocumentTypeId(otherType.getId());
 
         String otherInitials = otherType.getInitials() != null ? otherType.getInitials() : "";
-        String expectedLogin = (otherInitials + "_TYPECHG01").toLowerCase().trim();
+        String expectedLogin = (otherInitials + "_10000020").toLowerCase().trim();
 
         restUserMockMvc
             .perform(patch("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(vm)))
@@ -719,15 +726,15 @@ class UserResourceIT {
 
     @Test
     void updateUserDocumentNumberAlreadyUsed() throws Exception {
-        User userA = persistedUserWithProfile("JDOCA", "usera@example.com");
-        // userB has a profile whose documentNumber (JDOCB) is taken by another user (login not doc-derived)
+        User userA = persistedUserWithProfile("10000031", "usera@example.com");
+        // userB has a profile whose documentNumber (10000032) is taken by another user (login not doc-derived)
         persistedUser("some.other.login", "userb@example.com");
-        persistedProfile(userRepository.findOneByLogin("some.other.login").orElseThrow(), "JDOCB");
+        persistedProfile(userRepository.findOneByLogin("some.other.login").orElseThrow(), "10000032");
         int databaseSizeBeforeUpdate = userRepository.findAll().size();
 
         AdminUpdateUserVM vm = buildUpdateVM(
             userA.getId(),
-            "JDOCB",
+            "10000032",
             "usera@example.com",
             AuthoritiesConstants.INSTRUCTOR,
             DEFAULT_LANGKEY,
@@ -740,7 +747,7 @@ class UserResourceIT {
             .andExpect(jsonPath("$.message").value("error.documentnumberexists"));
 
         assertPersistedUsers(users -> assertThat(users).hasSize(databaseSizeBeforeUpdate));
-        assertThat(userProfileRepository.findByDocumentNumber("JDOCA")).isPresent();
+        assertThat(userProfileRepository.findByDocumentNumber("10000031")).isPresent();
     }
 
     @Test
@@ -784,14 +791,14 @@ class UserResourceIT {
 
     @Test
     void updateUserEmailAlreadyUsed() throws Exception {
-        User userA = persistedUserWithProfile("JDOCA", "usera@example.com");
+        User userA = persistedUserWithProfile("10000031", "usera@example.com");
         persistedUser("userb.login", "userb@example.com");
-        persistedProfile(userRepository.findOneByLogin("userb.login").orElseThrow(), "JDOCB");
+        persistedProfile(userRepository.findOneByLogin("userb.login").orElseThrow(), "10000032");
         int databaseSizeBeforeUpdate = userRepository.findAll().size();
 
         AdminUpdateUserVM vm = buildUpdateVM(
             userA.getId(),
-            "JDOCA",
+            "10000031",
             "userb@example.com", // used by another user
             AuthoritiesConstants.INSTRUCTOR,
             DEFAULT_LANGKEY,
@@ -896,10 +903,10 @@ class UserResourceIT {
         // The protected super admin (login "admin") can NEVER be deactivated. We reuse the seed admin if
         // present, or build it fresh, so the test is deterministic regardless of test ordering.
         User adminUser = protectedAdmin();
-        persistedProfile(adminUser, "E3PROT01");
+        persistedProfile(adminUser, "10000041");
 
         SetUserActivatedVM vm = new SetUserActivatedVM();
-        vm.setDocumentNumber("E3PROT01");
+        vm.setDocumentNumber("10000041");
         vm.setActivated(false);
 
         restUserMockMvc
@@ -914,7 +921,7 @@ class UserResourceIT {
     void updateUserLastAdminRoleChangeBlocked() throws Exception {
         // Make the target the ONLY active admin so losing its role would leave the system without one.
         User target = freshAdmin("role.last.admin", "role.last.admin@example.com");
-        persistedProfile(target, "ROLELAST01");
+        persistedProfile(target, "10000042");
         for (User u : userRepository.findAll()) {
             if (u.getId().equals(target.getId()) || !u.isActivated()) {
                 continue;
@@ -927,7 +934,7 @@ class UserResourceIT {
 
         AdminUpdateUserVM vm = buildUpdateVM(
             target.getId(),
-            "ROLELAST01",
+            "10000042",
             "role.last.admin@example.com",
             AuthoritiesConstants.APPRENTICE,
             null,
@@ -945,7 +952,7 @@ class UserResourceIT {
     @Test
     void updateUserProtectedAdminRoleChangeBlocked() throws Exception {
         User adminUser = protectedAdmin();
-        persistedProfile(adminUser, "ROLEPROT01");
+        persistedProfile(adminUser, "10000043");
 
         // Keep the document untouched so the role-change guard (not the document guard) is the one under test.
         AdminUpdateUserVM vm = buildUpdateVM(
@@ -970,13 +977,13 @@ class UserResourceIT {
     @Test
     void updateUserOnlyInstructorRoleChangeBlocked() throws Exception {
         User instructor = instructorUser("role.only.instr", "role.only.instr@example.com");
-        UserProfile profile = persistedProfile(instructor, "ROLEINSTR01");
+        UserProfile profile = persistedProfile(instructor, "10000044");
         Grade activeGrade = persistedGrade("E5-ROL-FICHA-ACTIVA", StateGrade.ACTIVA);
         classSectionRepository.save(new ClassSection().subjectName("E5 Rol Materia").isActive(true).instructor(profile).grade(activeGrade));
 
         AdminUpdateUserVM vm = buildUpdateVM(
             instructor.getId(),
-            "ROLEINSTR01",
+            "10000044",
             "role.only.instr@example.com",
             AuthoritiesConstants.APPRENTICE,
             null,
@@ -994,11 +1001,11 @@ class UserResourceIT {
     @Test
     void updateUserInstructorRoleChangeWithNoSectionsOk() throws Exception {
         User instructor = instructorUser("role.noact.instr", "role.noact.instr@example.com");
-        persistedProfile(instructor, "ROLEOK01");
+        persistedProfile(instructor, "10000045");
 
         AdminUpdateUserVM vm = buildUpdateVM(
             instructor.getId(),
-            "ROLEOK01",
+            "10000045",
             "role.noact.instr@example.com",
             AuthoritiesConstants.APPRENTICE,
             null,
@@ -1014,7 +1021,7 @@ class UserResourceIT {
     @Test
     void updateUserOnlyInstructorOfPendingGradeRoleChangeBlocked() throws Exception {
         User instructor = instructorUser("pend.role.instr", "pend.role.instr@example.com");
-        UserProfile profile = persistedProfile(instructor, "E5PEND01");
+        UserProfile profile = persistedProfile(instructor, "10000046");
         Grade pendingGrade = persistedGrade("E5-ROL-FICHA-PEND", StateGrade.PENDIENTE);
         classSectionRepository.save(
             new ClassSection().subjectName("E5 Rol Materia Pendiente").isActive(true).instructor(profile).grade(pendingGrade)
@@ -1022,7 +1029,7 @@ class UserResourceIT {
 
         AdminUpdateUserVM vm = buildUpdateVM(
             instructor.getId(),
-            "E5PEND01",
+            "10000046",
             "pend.role.instr@example.com",
             AuthoritiesConstants.APPRENTICE,
             null,
@@ -1041,7 +1048,7 @@ class UserResourceIT {
     void setUserActivatedLastAdminBlocked() throws Exception {
         // Make the target the ONLY active admin by deactivating every other active admin first.
         User target = freshAdmin("last.admin", "last.admin@example.com");
-        persistedProfile(target, "E3LAST01");
+        persistedProfile(target, "10000047");
 
         for (User u : userRepository.findAll()) {
             if (u.getId().equals(target.getId()) || !u.isActivated()) {
@@ -1054,7 +1061,7 @@ class UserResourceIT {
         }
 
         SetUserActivatedVM vm = new SetUserActivatedVM();
-        vm.setDocumentNumber("E3LAST01");
+        vm.setDocumentNumber("10000047");
         vm.setActivated(false);
 
         restUserMockMvc
@@ -1068,14 +1075,14 @@ class UserResourceIT {
     @Test
     void setUserActivatedOnlyInstructorBlocked() throws Exception {
         User instructor = instructorUser("only.instr", "only.instr@example.com");
-        UserProfile profile = persistedProfile(instructor, "E5INSTR01");
+        UserProfile profile = persistedProfile(instructor, "10000048");
 
         Grade activeGrade = persistedGrade("E5-FICHA-ACTIVA", StateGrade.ACTIVA);
         ClassSection activeSection = new ClassSection().subjectName("E5 Materia").isActive(true).instructor(profile).grade(activeGrade);
         classSectionRepository.save(activeSection);
 
         SetUserActivatedVM vm = new SetUserActivatedVM();
-        vm.setDocumentNumber("E5INSTR01");
+        vm.setDocumentNumber("10000048");
         vm.setActivated(false);
 
         restUserMockMvc
@@ -1090,7 +1097,7 @@ class UserResourceIT {
     void setUserActivatedInstructorNoActiveSectionsOk() throws Exception {
         // The instructor's sections belong to fichas that are not operational: deactivation must succeed.
         User instructor = instructorUser("noact.instr", "noact.instr@example.com");
-        UserProfile profile = persistedProfile(instructor, "E5OK01");
+        UserProfile profile = persistedProfile(instructor, "10000049");
 
         // A section on a manually paused ficha does not trigger the E5 rule.
         Grade pausedGrade = persistedGrade("E5-FICHA-APLAZADA", StateGrade.APLAZADA);
@@ -1098,7 +1105,7 @@ class UserResourceIT {
         classSectionRepository.save(pausedSection);
 
         SetUserActivatedVM vm = new SetUserActivatedVM();
-        vm.setDocumentNumber("E5OK01");
+        vm.setDocumentNumber("10000049");
         vm.setActivated(false);
 
         restUserMockMvc
@@ -1113,7 +1120,7 @@ class UserResourceIT {
     @Test
     void setUserActivatedOnlyInstructorOfPendingGradeBlocked() throws Exception {
         User instructor = instructorUser("pend.instr", "pend.instr@example.com");
-        UserProfile profile = persistedProfile(instructor, "E5PEND02");
+        UserProfile profile = persistedProfile(instructor, "10000050");
 
         Grade pendingGrade = persistedGrade("E5-FICHA-PENDIENTE", StateGrade.PENDIENTE);
         classSectionRepository.save(
@@ -1121,7 +1128,7 @@ class UserResourceIT {
         );
 
         SetUserActivatedVM vm = new SetUserActivatedVM();
-        vm.setDocumentNumber("E5PEND02");
+        vm.setDocumentNumber("10000050");
         vm.setActivated(false);
 
         restUserMockMvc
@@ -1130,6 +1137,122 @@ class UserResourceIT {
             .andExpect(jsonPath("$.message").value("error.lastInstructor"));
 
         assertThat(userRepository.findById(instructor.getId()).orElseThrow().isActivated()).isTrue();
+    }
+
+    @Test
+    void createUserRejectsInvalidDocumentAndPhoneAndInactiveDocumentType() throws Exception {
+        AdminCreateUserVM badDoc = new AdminCreateUserVM();
+        badDoc.setEmail("baddoc@example.com");
+        badDoc.setPassword("Passw0rd!");
+        badDoc.setFirstName("Ana");
+        badDoc.setFirstLastName("Gomez");
+        badDoc.setDocumentNumber("ABC123");
+        badDoc.setPhoneNumber("3001234567");
+        badDoc.setDocumentTypeId(seededDocumentTypeId());
+        badDoc.setRole(AuthoritiesConstants.INSTRUCTOR);
+
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(badDoc)))
+            .andExpect(status().isBadRequest());
+
+        AdminCreateUserVM badPhone = new AdminCreateUserVM();
+        badPhone.setEmail("badphone@example.com");
+        badPhone.setPassword("Passw0rd!");
+        badPhone.setFirstName("Ana");
+        badPhone.setFirstLastName("Gomez");
+        badPhone.setDocumentNumber("10998877");
+        badPhone.setPhoneNumber("300123");
+        badPhone.setDocumentTypeId(seededDocumentTypeId());
+        badPhone.setRole(AuthoritiesConstants.INSTRUCTOR);
+
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(badPhone)))
+            .andExpect(status().isBadRequest());
+
+        DocumentType inactiveType = documentTypeRepository.save(new DocumentType().name("Inactivo Test").initials("IT").isActive(false));
+        AdminCreateUserVM inactiveDocType = new AdminCreateUserVM();
+        inactiveDocType.setEmail("inactivedt@example.com");
+        inactiveDocType.setPassword("Passw0rd!");
+        inactiveDocType.setFirstName("Ana");
+        inactiveDocType.setFirstLastName("Gomez");
+        inactiveDocType.setDocumentNumber("10998878");
+        inactiveDocType.setPhoneNumber("3001234567");
+        inactiveDocType.setDocumentTypeId(inactiveType.getId());
+        inactiveDocType.setRole(AuthoritiesConstants.INSTRUCTOR);
+
+        restUserMockMvc
+            .perform(post("/api/admin/users").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(inactiveDocType)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.documentTypeInactive"));
+
+        documentTypeRepository.delete(inactiveType);
+    }
+
+    @Test
+    void setUserActivatedAndResendCredentialsDisambiguateByDocumentTypeId() throws Exception {
+        DocumentType typeA = documentTypeRepository.findById(seededDocumentTypeId()).orElseThrow();
+        DocumentType typeB = documentTypeRepository
+            .findAll()
+            .stream()
+            .filter(dt -> !dt.getId().equals(typeA.getId()))
+            .findFirst()
+            .orElseGet(() -> documentTypeRepository.save(new DocumentType().name("Pasaporte Test").initials("PA").isActive(true)));
+
+        String sharedDoc = "77889900";
+        User userA = instructorUser("shared.a", "shared.a@example.com");
+        userProfileRepository.save(
+            new UserProfile()
+                .firstName("Ana")
+                .firstLastName("Uno")
+                .documentNumber(sharedDoc)
+                .phoneNumber("3001111111")
+                .user(userA)
+                .documentType(typeA)
+        );
+        User userB = instructorUser("shared.b", "shared.b@example.com");
+        userProfileRepository.save(
+            new UserProfile()
+                .firstName("Luis")
+                .firstLastName("Dos")
+                .documentNumber(sharedDoc)
+                .phoneNumber("3002222222")
+                .user(userB)
+                .documentType(typeB)
+        );
+
+        // Without documentTypeId, ambiguous document returns 400 error.documentNumberAmbiguous
+        SetUserActivatedVM ambiguous = new SetUserActivatedVM();
+        ambiguous.setDocumentNumber(sharedDoc);
+        ambiguous.setActivated(false);
+        restUserMockMvc
+            .perform(patch("/api/admin/users/activated").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(ambiguous)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.documentNumberAmbiguous"));
+
+        // With explicit documentTypeId, targets only userB
+        SetUserActivatedVM targeted = new SetUserActivatedVM();
+        targeted.setDocumentTypeId(typeB.getId());
+        targeted.setDocumentNumber(sharedDoc);
+        targeted.setActivated(false);
+        restUserMockMvc
+            .perform(patch("/api/admin/users/activated").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(targeted)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.login").value("shared.b"))
+            .andExpect(jsonPath("$.activated").value(false));
+
+        assertThat(userRepository.findById(userA.getId()).orElseThrow().isActivated()).isTrue();
+        assertThat(userRepository.findById(userB.getId()).orElseThrow().isActivated()).isFalse();
+
+        // Resend credentials with documentTypeId targets only userA
+        ResendCredentialsVM resend = new ResendCredentialsVM();
+        resend.setDocumentTypeId(typeA.getId());
+        resend.setDocumentNumber(sharedDoc);
+        restUserMockMvc
+            .perform(
+                patch("/api/admin/users/resend-credentials").contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(resend))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.login").value("shared.a"));
     }
 
     @Test

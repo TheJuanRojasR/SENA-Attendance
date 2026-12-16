@@ -1115,6 +1115,39 @@ class ProgramResourceIT {
         restProgramMockMvc.perform(get(ENTITY_API_URL + "/active")).andExpect(status().isOk());
     }
 
+    @Test
+    void putProgramWithoutStatusPreservesExistingState() throws Exception {
+        program.setStatus(UPDATED_STATUS);
+        insertedProgram = programRepository.save(program);
+
+        ProgramDTO programDTO = programMapper.toDto(insertedProgram);
+        programDTO.setName(UPDATED_NAME);
+        programDTO.setInitials(UPDATED_INITIALS);
+        programDTO.setCode(UPDATED_CODE);
+        programDTO.setTrimesters(UPDATED_TRIMESTERS);
+        programDTO.setStatus(null);
+
+        restProgramMockMvc
+            .perform(put(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(programDTO)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value(UPDATED_NAME))
+            .andExpect(jsonPath("$.status").value(UPDATED_STATUS));
+    }
+
+    @Test
+    void patchProgramOverMaxLengthReturnsBadRequest() throws Exception {
+        insertedProgram = programRepository.save(program);
+
+        ProgramDTO programDTO = new ProgramDTO();
+        programDTO.setId(insertedProgram.getId());
+        programDTO.setInitials("A".repeat(11));
+
+        restProgramMockMvc
+            .perform(patch(ENTITY_API_URL).contentType("application/merge-patch+json").content(om.writeValueAsBytes(programDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.validation"));
+    }
+
     protected long getRepositoryCount() {
         return programRepository.count();
     }

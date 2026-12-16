@@ -22,6 +22,15 @@ public interface CredentialsResendService {
     User resend(String documentNumber);
 
     /**
+     * Resends the access of the user identified by the optional document type and document number.
+     *
+     * @param documentTypeId optional document type id for disambiguation.
+     * @param documentNumber the document number identifying the user profile.
+     * @return the user with the new reset key.
+     */
+    User resend(String documentTypeId, String documentNumber);
+
+    /**
      * Retries the delivery of one credentials notification: generates a fresh reset link for its
      * user and sends the reset email. An unrecognizable user or profile resolves as a failed
      * delivery, so the caller keeps the notification retryable.
