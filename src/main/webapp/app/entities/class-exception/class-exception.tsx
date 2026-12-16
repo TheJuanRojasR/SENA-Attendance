@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, TextFormat, Translate, getPaginationState } from 'react-jhipster';
+import { TextFormat, Translate, getPaginationState } from 'react-jhipster';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
@@ -8,6 +8,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { APP_LOCAL_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { ActionIconGroup, ActionLink, EmptyState, EntityCard, EntityPagination, PageHeader } from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
@@ -93,134 +94,94 @@ export const ClassException = () => {
 
   return (
     <div>
-      <h2 id="class-exception-heading" data-cy="ClassExceptionHeading">
-        <Translate contentKey="senaAttendanceApp.classException.home.title">Class Exceptions</Translate>
-        <div className="d-flex justify-content-end">
-          <Button className="me-2" variant="info" onClick={handleSyncList} disabled={loading}>
-            <FontAwesomeIcon icon="sync" spin={loading} />{' '}
-            <Translate contentKey="senaAttendanceApp.classException.home.refreshListLabel">Refresh List</Translate>
+      <PageHeader
+        section="EXCEPCIONES"
+        title={<Translate contentKey="senaAttendanceApp.classException.home.title">Fechas no lectivas</Translate>}
+        description="Registre días sin formación (festivos o jornadas institucionales) por materia para excluirlos de la toma de asistencia."
+        headingId="class-exception-heading"
+        headingDataCy="ClassExceptionHeading"
+        createTo="/class-exception/new"
+        createLabel={<Translate contentKey="senaAttendanceApp.classException.home.createLabel">Crear Excepción</Translate>}
+        createDataCy="entityCreateButton"
+        actions={
+          <Button type="button" className="btn-sena-outline" onClick={handleSyncList} disabled={loading}>
+            <FontAwesomeIcon icon="sync" spin={loading} />
+            <Translate contentKey="senaAttendanceApp.classException.home.refreshListLabel">Actualizar</Translate>
           </Button>
-          <Link to="/class-exception/new" className="btn btn-primary jh-create-entity" id="jh-create-entity" data-cy="entityCreateButton">
-            <FontAwesomeIcon icon="plus" />
-            &nbsp;
-            <Translate contentKey="senaAttendanceApp.classException.home.createLabel">Create new Class Exception</Translate>
-          </Link>
-        </div>
-      </h2>
-      <div className="table-responsive">
-        {classExceptionList?.length > 0 ? (
-          <Table responsive>
-            <thead>
-              <tr>
-                <th className="hand" onClick={sort('id')}>
-                  <Translate contentKey="senaAttendanceApp.classException.id">ID</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('id')} />
-                </th>
-                <th className="hand" onClick={sort('date')}>
-                  <Translate contentKey="senaAttendanceApp.classException.date">Date</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('date')} />
-                </th>
-                <th className="hand" onClick={sort('reason')}>
-                  <Translate contentKey="senaAttendanceApp.classException.reason">Reason</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('reason')} />
-                </th>
-                <th>
-                  <Translate contentKey="senaAttendanceApp.classException.classSection">Class Section</Translate>{' '}
-                  <FontAwesomeIcon icon="sort" />
-                </th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {classExceptionList.map(classException => (
-                <tr key={`entity-${classException.id}`} data-cy="entityTable">
-                  <td>
-                    <Button as={Link as any} to={`/class-exception/${classException.id}`} variant="link" size="sm">
-                      {classException.id}
-                    </Button>
-                  </td>
-                  <td>
-                    {classException.date ? <TextFormat type="date" value={classException.date} format={APP_LOCAL_DATE_FORMAT} /> : null}
-                  </td>
-                  <td>{classException.reason}</td>
-                  <td>
-                    {classException.classSection ? (
-                      <Link to={`/class-section/${classException.classSection.id}`}>{classException.classSection.subjectName}</Link>
-                    ) : (
-                      ''
-                    )}
-                  </td>
-                  <td className="text-end">
-                    <div className="btn-group flex-btn-group-container">
-                      <Button
-                        as={Link as any}
-                        to={`/class-exception/${classException.id}`}
-                        variant="info"
-                        size="sm"
-                        data-cy="entityDetailsButton"
-                      >
-                        <FontAwesomeIcon icon="eye" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.view">View</Translate>
-                        </span>
-                      </Button>
-                      <Button
-                        as={Link as any}
-                        to={`/class-exception/${classException.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
-                        variant="primary"
-                        size="sm"
-                        data-cy="entityEditButton"
-                      >
-                        <FontAwesomeIcon icon="pencil-alt" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.edit">Edit</Translate>
-                        </span>
-                      </Button>
-                      <Button
-                        onClick={() =>
-                          (globalThis.location.href = `/class-exception/${classException.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`)
-                        }
-                        variant="danger"
-                        size="sm"
-                        data-cy="entityDeleteButton"
-                      >
-                        <FontAwesomeIcon icon="trash" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.delete">Delete</Translate>
-                        </span>
-                      </Button>
-                    </div>
-                  </td>
+        }
+      />
+
+      <EntityCard>
+        <div className="table-responsive">
+          {classExceptionList?.length > 0 ? (
+            <Table className="custom-table" hover responsive>
+              <thead>
+                <tr>
+                  <th className="hand" onClick={sort('date')}>
+                    <Translate contentKey="senaAttendanceApp.classException.date">Fecha</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('date')} />
+                  </th>
+                  <th className="hand" onClick={sort('reason')}>
+                    <Translate contentKey="senaAttendanceApp.classException.reason">Motivo</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('reason')} />
+                  </th>
+                  <th>
+                    <Translate contentKey="senaAttendanceApp.classException.classSection">Materia</Translate>
+                  </th>
+                  <th className="text-end">ACCIONES</th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          !loading && (
-            <div className="alert alert-success">
-              <Translate contentKey="senaAttendanceApp.classException.home.notFound">No Class Exceptions found</Translate>
-            </div>
-          )
-        )}
-      </div>
-      {totalItems ? (
-        <div className={classExceptionList && classExceptionList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
-              activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
-              totalItems={totalItems}
-            />
-          </div>
+              </thead>
+              <tbody>
+                {classExceptionList.map(classException => (
+                  <tr key={`entity-${classException.id}`} data-cy="entityTable">
+                    <td className="tabular-nums fw-bold">
+                      {classException.date ? <TextFormat type="date" value={classException.date} format={APP_LOCAL_DATE_FORMAT} /> : null}
+                    </td>
+                    <td>{classException.reason}</td>
+                    <td>
+                      {classException.classSection ? (
+                        <Link to={`/class-section/${classException.classSection.id}`}>{classException.classSection.subjectName}</Link>
+                      ) : null}
+                    </td>
+                    <td className="text-end">
+                      <ActionIconGroup>
+                        <ActionLink to={`/class-exception/${classException.id}`} icon="eye" title="Ver" data-cy="entityDetailsButton" />
+                        <ActionLink
+                          to={`/class-exception/${classException.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
+                          icon="pencil-alt"
+                          title="Editar"
+                          data-cy="entityEditButton"
+                        />
+                        <ActionLink
+                          to={`/class-exception/${classException.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
+                          icon="trash"
+                          variant="delete"
+                          title="Eliminar"
+                          data-cy="entityDeleteButton"
+                        />
+                      </ActionIconGroup>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          ) : (
+            !loading && (
+              <EmptyState
+                message={<Translate contentKey="senaAttendanceApp.classException.home.notFound">No Class Exceptions found</Translate>}
+              />
+            )
+          )}
         </div>
-      ) : (
-        ''
-      )}
+
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={Boolean(classExceptionList && classExceptionList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };

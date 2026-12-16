@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, Translate, getPaginationState } from 'react-jhipster';
+import { Translate, getPaginationState } from 'react-jhipster';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { ActionIconGroup, ActionLink, EmptyState, EntityCard, EntityPagination, PageHeader, StatusBadge } from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
@@ -92,135 +93,111 @@ export const ClassSection = () => {
 
   return (
     <div>
-      <h2 id="class-section-heading" data-cy="ClassSectionHeading">
-        <Translate contentKey="senaAttendanceApp.classSection.home.title">Class Sections</Translate>
-        <div className="d-flex justify-content-end">
-          <Button className="me-2" variant="info" onClick={handleSyncList} disabled={loading}>
-            <FontAwesomeIcon icon="sync" spin={loading} />{' '}
-            <Translate contentKey="senaAttendanceApp.classSection.home.refreshListLabel">Refresh List</Translate>
+      <PageHeader
+        section="MATERIAS"
+        title={<Translate contentKey="senaAttendanceApp.classSection.home.title">Materias y Competencias</Translate>}
+        description="Administre las materias asociadas a cada ficha e instructor responsable."
+        headingId="class-section-heading"
+        headingDataCy="ClassSectionHeading"
+        createTo="/class-section/new"
+        createLabel={<Translate contentKey="senaAttendanceApp.classSection.home.createLabel">Crear nueva Materia</Translate>}
+        createDataCy="entityCreateButton"
+        actions={
+          <Button type="button" className="btn-sena-outline" onClick={handleSyncList} disabled={loading}>
+            <FontAwesomeIcon icon="sync" spin={loading} />
+            <Translate contentKey="senaAttendanceApp.classSection.home.refreshListLabel">Actualizar</Translate>
           </Button>
-          <Link to="/class-section/new" className="btn btn-primary jh-create-entity" id="jh-create-entity" data-cy="entityCreateButton">
-            <FontAwesomeIcon icon="plus" />
-            &nbsp;
-            <Translate contentKey="senaAttendanceApp.classSection.home.createLabel">Create new Class Section</Translate>
-          </Link>
-        </div>
-      </h2>
-      <div className="table-responsive">
-        {classSectionList?.length > 0 ? (
-          <Table responsive>
-            <thead>
-              <tr>
-                <th className="hand" onClick={sort('id')}>
-                  <Translate contentKey="senaAttendanceApp.classSection.id">ID</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('id')} />
-                </th>
-                <th className="hand" onClick={sort('subjectName')}>
-                  <Translate contentKey="senaAttendanceApp.classSection.subjectName">Subject Name</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('subjectName')} />
-                </th>
-                <th className="hand" onClick={sort('isActive')}>
-                  <Translate contentKey="senaAttendanceApp.classSection.isActive">Is Active</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('isActive')} />
-                </th>
-                <th>
-                  <Translate contentKey="senaAttendanceApp.classSection.instructor">Instructor</Translate> <FontAwesomeIcon icon="sort" />
-                </th>
-                <th>
-                  <Translate contentKey="senaAttendanceApp.classSection.grade">Grade</Translate> <FontAwesomeIcon icon="sort" />
-                </th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {classSectionList.map(classSection => (
-                <tr key={`entity-${classSection.id}`} data-cy="entityTable">
-                  <td>
-                    <Button as={Link as any} to={`/class-section/${classSection.id}`} variant="link" size="sm">
-                      {classSection.id}
-                    </Button>
-                  </td>
-                  <td>{classSection.subjectName}</td>
-                  <td>{classSection.isActive ? 'true' : 'false'}</td>
-                  <td>
-                    {classSection.instructor ? (
-                      <Link to={`/user-profile/${classSection.instructor.id}`}>{classSection.instructor.documentNumber}</Link>
-                    ) : (
-                      ''
-                    )}
-                  </td>
-                  <td>{classSection.grade ? <Link to={`/grade/${classSection.grade.id}`}>{classSection.grade.code}</Link> : ''}</td>
-                  <td className="text-end">
-                    <div className="btn-group flex-btn-group-container">
-                      <Button
-                        as={Link as any}
-                        to={`/class-section/${classSection.id}`}
-                        variant="info"
-                        size="sm"
-                        data-cy="entityDetailsButton"
-                      >
-                        <FontAwesomeIcon icon="eye" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.view">View</Translate>
-                        </span>
-                      </Button>
-                      <Button
-                        as={Link as any}
-                        to={`/class-section/${classSection.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
-                        variant="primary"
-                        size="sm"
-                        data-cy="entityEditButton"
-                      >
-                        <FontAwesomeIcon icon="pencil-alt" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.edit">Edit</Translate>
-                        </span>
-                      </Button>
-                      <Button
-                        onClick={() =>
-                          (globalThis.location.href = `/class-section/${classSection.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`)
-                        }
-                        variant="danger"
-                        size="sm"
-                        data-cy="entityDeleteButton"
-                      >
-                        <FontAwesomeIcon icon="trash" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.delete">Delete</Translate>
-                        </span>
-                      </Button>
-                    </div>
-                  </td>
+        }
+      />
+
+      <EntityCard>
+        <div className="table-responsive">
+          {classSectionList?.length > 0 ? (
+            <Table className="custom-table" hover responsive>
+              <thead>
+                <tr>
+                  <th className="hand" onClick={sort('subjectName')}>
+                    <Translate contentKey="senaAttendanceApp.classSection.subjectName">Materia</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('subjectName')} />
+                  </th>
+                  <th className="hand" onClick={sort('isActive')}>
+                    <Translate contentKey="senaAttendanceApp.classSection.isActive">Estado</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('isActive')} />
+                  </th>
+                  <th>
+                    <Translate contentKey="senaAttendanceApp.classSection.instructor">Instructor</Translate>
+                  </th>
+                  <th>
+                    <Translate contentKey="senaAttendanceApp.classSection.grade">Ficha</Translate>
+                  </th>
+                  <th className="text-end">ACCIONES</th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          !loading && (
-            <div className="alert alert-success">
-              <Translate contentKey="senaAttendanceApp.classSection.home.notFound">No Class Sections found</Translate>
-            </div>
-          )
-        )}
-      </div>
-      {totalItems ? (
-        <div className={classSectionList && classSectionList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
-              activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
-              totalItems={totalItems}
-            />
-          </div>
+              </thead>
+              <tbody>
+                {classSectionList.map(classSection => (
+                  <tr key={`entity-${classSection.id}`} data-cy="entityTable">
+                    <td className="fw-bold">{classSection.subjectName}</td>
+                    <td>
+                      <StatusBadge
+                        variant={classSection.isActive ? 'active' : 'inactive'}
+                        label={classSection.isActive ? 'Activa' : 'Inactiva'}
+                      />
+                    </td>
+                    <td>
+                      {classSection.instructor ? (
+                        <Link to={`/user-profile/${classSection.instructor.id}`}>
+                          {classSection.instructor.firstName
+                            ? `${classSection.instructor.firstName} ${classSection.instructor.firstLastName ?? ''}`.trim()
+                            : classSection.instructor.documentNumber}
+                        </Link>
+                      ) : null}
+                    </td>
+                    <td>
+                      {classSection.grade ? (
+                        <Link to={`/grade/${classSection.grade.id}`}>
+                          <span className="badge-initials tabular-nums">{classSection.grade.code}</span>
+                        </Link>
+                      ) : null}
+                    </td>
+                    <td className="text-end">
+                      <ActionIconGroup>
+                        <ActionLink to={`/class-section/${classSection.id}`} icon="eye" title="Ver" data-cy="entityDetailsButton" />
+                        <ActionLink
+                          to={`/class-section/${classSection.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
+                          icon="pencil-alt"
+                          title="Editar"
+                          data-cy="entityEditButton"
+                        />
+                        <ActionLink
+                          to={`/class-section/${classSection.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
+                          icon="trash"
+                          variant="delete"
+                          title="Eliminar"
+                          data-cy="entityDeleteButton"
+                        />
+                      </ActionIconGroup>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          ) : (
+            !loading && (
+              <EmptyState
+                message={<Translate contentKey="senaAttendanceApp.classSection.home.notFound">No Class Sections found</Translate>}
+              />
+            )
+          )}
         </div>
-      ) : (
-        ''
-      )}
+
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={Boolean(classSectionList && classSectionList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };

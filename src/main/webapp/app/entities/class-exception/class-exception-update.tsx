@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Col, FormText, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, translate } from 'react-jhipster';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -37,7 +37,7 @@ export const ClassExceptionUpdate = () => {
 
   // UC009-A4: una fecha no lectiva pasada es un precedente; el backend solo permite
   // cambiar el motivo (error.pastExceptionLocked si se intenta mover la fecha o la materia).
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
   const isPastException = !isNew && classExceptionEntity?.date != null && `${classExceptionEntity.date}` < todayIso;
 
   const handleClose = () => {

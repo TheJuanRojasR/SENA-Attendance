@@ -1,17 +1,43 @@
 import React, { useEffect, useState } from 'react';
 import { Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, TextFormat, Translate, getPaginationState, ValidatedInput } from 'react-jhipster';
+import { TextFormat, Translate, getPaginationState } from 'react-jhipster';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { faSearch, faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
+import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { APP_LOCAL_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import {
+  ActionIconGroup,
+  ActionLink,
+  EmptyState,
+  EntityCard,
+  EntityPagination,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+  StatusBadgeVariant,
+} from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
 import { getActiveEntities, getEntities } from './grade.reducer';
+
+const getGradeBadgeVariant = (state?: string): StatusBadgeVariant => {
+  switch (state) {
+    case 'ACTIVA':
+      return 'active';
+    case 'PENDIENTE':
+      return 'pending';
+    case 'APLAZADA':
+      return 'warning';
+    case 'CANCELADA':
+      return 'locked';
+    default:
+      return 'inactive';
+  }
+};
 
 export const Grade = () => {
   const dispatch = useAppDispatch();
@@ -30,8 +56,14 @@ export const Grade = () => {
   const totalItems = useAppSelector(state => state.grade.totalItems);
 
   // No existe un endpoint de búsqueda para fichas: se filtra en cliente sobre la página cargada.
+  const normalizedSearch = search.trim().toLowerCase();
   const filteredGradeList = gradeList
-    ?.filter(grade => grade.code?.toLowerCase().includes(search.trim().toLowerCase()))
+    ?.filter(
+      grade =>
+        !normalizedSearch ||
+        grade.code?.toLowerCase().includes(normalizedSearch) ||
+        grade.program?.name?.toLowerCase().includes(normalizedSearch),
+    )
     .filter(grade => (stateFilter === 'ALL' ? true : grade.state === stateFilter));
 
   const getAllEntities = () => {
@@ -100,45 +132,41 @@ export const Grade = () => {
 
   return (
     <div>
-      <div className="entity-page-header">
-        <div>
-          <div className="breadcrumb-text">
-            INICIO <span className="separator">/</span> <span className="current">FICHAS</span>
-          </div>
-          <h2 id="grade-heading" data-cy="GradeHeading" className="page-title">
-            Gestión de Fichas
-          </h2>
-          <p className="page-description">
-            Administre las fichas (grupos) de formación. Gestione su estado, fechas de inicio y fin, programa asociado y demás
-            configuraciones.
-          </p>
-        </div>
-        <div className="d-flex align-items-center entitiesSearchBar">
-          <div className="d-flex align-items-center w-50">
-            <FontAwesomeIcon icon={faSearch}></FontAwesomeIcon>
-            <ValidatedInput name="search" placeholder="Buscar por código..." value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
-          <ValidatedInput type="select" name="state" className="w-25" value={stateFilter} onChange={e => setStateFilter(e.target.value)}>
+      <PageHeader
+        section="FICHAS"
+        title="Gestión de Fichas"
+        description="Administre las fichas (grupos) de formación. Gestione su estado, fechas de inicio y fin, programa asociado y demás configuraciones."
+        headingId="grade-heading"
+        headingDataCy="GradeHeading"
+        createTo="/grade/new"
+        createLabel="Crear Nueva Ficha"
+      />
+
+      <EntityCard>
+        <FilterToolbar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Buscar por código o programa..."
+          searchAriaLabel="Buscar fichas"
+        >
+          <span className="filter-toolbar-label">Estado:</span>
+          <select
+            className="form-select filter-toolbar-select"
+            aria-label="Filtrar fichas por estado"
+            value={stateFilter}
+            onChange={e => setStateFilter(e.target.value)}
+          >
             <option value="ALL">Todas</option>
             <option value="PENDIENTE">Pendientes</option>
             <option value="ACTIVA">Activas</option>
             <option value="FINALIZADA">Finalizadas</option>
             <option value="APLAZADA">Aplazadas</option>
             <option value="CANCELADA">Canceladas</option>
-          </ValidatedInput>
-        </div>
-        <Link
-          to="/grade/new"
-          className="btn btn-success fw-bold"
-          style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-        >
-          <FontAwesomeIcon icon="plus" className="me-2" />
-          Crear Nueva Ficha
-        </Link>
-      </div>
-      <div className="entity-card">
+          </select>
+        </FilterToolbar>
+
         <div className="table-responsive">
-          {gradeList?.length > 0 ? (
+          {filteredGradeList && filteredGradeList.length > 0 ? (
             <Table className="custom-table" hover responsive>
               <thead>
                 <tr>
@@ -154,83 +182,70 @@ export const Grade = () => {
                   <th className="hand" onClick={sort('endDate')}>
                     FECHA FIN <FontAwesomeIcon icon={getSortIconByFieldName('endDate')} />
                   </th>
-                  <th>
-                    PROGRAMA <FontAwesomeIcon icon="sort" />
-                  </th>
-                  <th>
-                    MODALIDAD <FontAwesomeIcon icon="sort" />
-                  </th>
-                  <th>
-                    JORNADA <FontAwesomeIcon icon="sort" />
-                  </th>
-                  <th />
+                  <th>PROGRAMA</th>
+                  <th>MODALIDAD</th>
+                  <th>JORNADA</th>
+                  <th className="text-end">ACCIONES</th>
                 </tr>
               </thead>
               <tbody>
-                {gradeList.map(grade => (
-                  <tr key={`entity-${grade.id}`} data-cy="entityTable">
-                    <td>
-                      <span className="badge-initials">{grade.code}</span>
-                    </td>
-                    <td>
-                      <Translate contentKey={`senaAttendanceApp.StateGrade.${grade.state}`} />
-                    </td>
-                    <td>{grade.startDate ? <TextFormat type="date" value={grade.startDate} format={APP_LOCAL_DATE_FORMAT} /> : null}</td>
-                    <td>{grade.endDate ? <TextFormat type="date" value={grade.endDate} format={APP_LOCAL_DATE_FORMAT} /> : null}</td>
-                    <td>{grade.program ? <Link to={`/program/${grade.program.id}`}>{grade.program.name}</Link> : ''}</td>
-                    <td>{grade.modality ? <Link to={`/modality/${grade.modality.id}`}>{grade.modality.name}</Link> : ''}</td>
-                    <td>{grade.timeSlot ? <Link to={`/time-slot/${grade.timeSlot.id}`}>{grade.timeSlot.name}</Link> : ''}</td>
-                    <td className="text-end">
-                      <div className="action-icons">
-                        <Link to={`/grade/${grade.id}`} title="Ver">
-                          <FontAwesomeIcon icon="eye" />
-                        </Link>
-                        <Link
-                          to={`/grade/${grade.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
-                          title="Editar"
-                        >
-                          <FontAwesomeIcon icon="pencil-alt" />
-                        </Link>
-                        <Link
-                          to={`/grade/${grade.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
-                          className="delete"
-                          title="Eliminar"
-                        >
-                          <FontAwesomeIcon icon="trash" />
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filteredGradeList.map(grade => {
+                  const isCancelled = grade.state === 'CANCELADA';
+                  return (
+                    <tr key={`entity-${grade.id}`} data-cy="entityTable">
+                      <td>
+                        <span className="badge-initials tabular-nums">{grade.code}</span>
+                      </td>
+                      <td>
+                        <StatusBadge
+                          variant={getGradeBadgeVariant(grade.state)}
+                          label={<Translate contentKey={`senaAttendanceApp.StateGrade.${grade.state}`} />}
+                        />
+                      </td>
+                      <td className="tabular-nums">
+                        {grade.startDate ? <TextFormat type="date" value={grade.startDate} format={APP_LOCAL_DATE_FORMAT} /> : null}
+                      </td>
+                      <td className="tabular-nums">
+                        {grade.endDate ? <TextFormat type="date" value={grade.endDate} format={APP_LOCAL_DATE_FORMAT} /> : null}
+                      </td>
+                      <td>{grade.program ? <Link to={`/program/${grade.program.id}`}>{grade.program.name}</Link> : null}</td>
+                      <td>{grade.modality ? <Link to={`/modality/${grade.modality.id}`}>{grade.modality.name}</Link> : null}</td>
+                      <td>{grade.timeSlot ? <Link to={`/time-slot/${grade.timeSlot.id}`}>{grade.timeSlot.name}</Link> : null}</td>
+                      <td className="text-end">
+                        <ActionIconGroup>
+                          <ActionLink to={`/grade/${grade.id}`} icon="eye" title="Ver" />
+                          <ActionLink
+                            to={`/grade/${grade.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
+                            icon="pencil-alt"
+                            title={isCancelled ? 'Ficha cancelada: solo lectura' : 'Editar'}
+                            disabled={isCancelled}
+                          />
+                          <ActionLink
+                            to={`/grade/${grade.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
+                            icon="trash"
+                            variant="delete"
+                            title="Eliminar"
+                          />
+                        </ActionIconGroup>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </Table>
           ) : (
-            !loading && (
-              <div className="alert alert-success">
-                <Translate contentKey="senaAttendanceApp.grade.home.notFound">No Grades found</Translate>
-              </div>
-            )
+            !loading && <EmptyState message={<Translate contentKey="senaAttendanceApp.grade.home.notFound">No Grades found</Translate>} />
           )}
         </div>
-      </div>
-      {totalItems ? (
-        <div className={filteredGradeList && filteredGradeList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex mt-4 mb-2 text-muted" style={{ fontSize: '0.85rem' }}>
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
-              activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
-              totalItems={totalItems}
-            />
-          </div>
-        </div>
-      ) : (
-        ''
-      )}
+
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={stateFilter !== 'ACTIVA' && Boolean(filteredGradeList && filteredGradeList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };

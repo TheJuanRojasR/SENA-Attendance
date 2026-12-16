@@ -64,12 +64,17 @@ export const getEntity = createAsyncThunk(
   { serializeError: serializeAxiosError },
 );
 
-// UC008: el alta identifica al aprendiz por documento (el servidor resuelve el perfil) y siempre
-// matricula; no existe PUT/PATCH/DELETE genérico para esta entidad, solo alta, baja y consulta.
+// UC008: el alta identifica al aprendiz por tipo + número de documento (el servidor resuelve el perfil)
+// y siempre matricula; no existe PUT/PATCH/DELETE genérico para esta entidad, solo alta, baja y consulta.
 export const enrollApprentice = createAsyncThunk(
   'apprentice/enroll',
-  async ({ documentNumber, gradeId }: { documentNumber: string; gradeId: string }, thunkAPI) => {
-    const result = await axios.post<IApprentice>(apiUrl, { documentNumber, grade: { id: gradeId } });
+  async ({ documentTypeId, documentNumber, gradeId }: { documentTypeId?: string; documentNumber: string; gradeId: string }, thunkAPI) => {
+    const payload = {
+      ...(documentTypeId ? { documentTypeId } : {}),
+      documentNumber,
+      grade: { id: gradeId },
+    };
+    const result = await axios.post<IApprentice>(apiUrl, payload);
     thunkAPI.dispatch(getEntities({}));
     return result;
   },
