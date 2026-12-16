@@ -62,8 +62,8 @@
 | UC017 | Consultar mis fichas y materias | Instructor | Aprendices e instructor |
 | UC009 | Gestionar listas de asistencia | Instructor | Asistencia |
 | UC011 | Gestionar asistencia (Aprendiz) | Aprendiz | Justificaciones |
-| UC010 | Gestionar justificaciones | Instructor | Justificaciones |
-| UC013 | Gestionar alertas de inasistencia | Sistema / Instructor / Aprendiz | Alertas y notificaciones |
+| UC010 | Gestionar justificaciones | Instructor / Administrador | Justificaciones |
+| UC013 | Gestionar alertas de inasistencia | Sistema / Instructor / Administrador / Aprendiz | Alertas y notificaciones |
 | UC018 | Gestionar notificaciones | Usuario | Alertas y notificaciones |
 | UC023 | Consultar dashboard | Usuario | Dashboard |
 
@@ -553,7 +553,7 @@ El tipo de justificación queda creado, modificado, activo, inactivo o eliminado
 - **Login derivado:** el nombre de usuario se construye automáticamente como `<iniciales del tipo de documento>_<número de documento>` (ej. `cc_12345678`). No se edita a mano. Si el Administrador corrige el documento, el login se recalcula.
 - **Documento:** el propio usuario no puede cambiarlo (UC003), pero el **Administrador sí**, para corregir errores de digitación, respetando la unicidad del documento.
 - **Correo:** editable por el Administrador, siempre que no lo tenga ya otra cuenta (es único).
-- **Contraseña:** el Administrador define una **contraseña temporal** al crear el usuario; el sistema envía el correo de activación; el usuario debe **cambiarla obligatoriamente en su primer inicio de sesión**. Si el correo no puede enviarse, queda una notificación pendiente para reenvío manual (UC018).
+- **Contraseña:** el Administrador define una **contraseña temporal** al crear el usuario; el sistema envía el correo con las credenciales temporales; el usuario debe **cambiarla obligatoriamente en su primer inicio de sesión**. Si el correo no puede enviarse, queda una notificación pendiente para reenvío manual (UC018).
 - **Política de contraseñas** (igual para los tres roles): 8 a 20 caracteres, con al menos una mayúscula, una minúscula, un número y un carácter especial.
 - **Desactivar / Reactivar:** cambia el estado de la cuenta; un usuario desactivado no puede iniciar sesión. **Los usuarios nunca se eliminan.** Un Aprendiz se desactiva sin restricciones; sus asistencias y justificaciones se conservan.
 - **Guarda de administradores:** no se puede desactivar la **última cuenta de Administrador activa**, y la cuenta `admin` está **protegida** (no se desactiva nunca).
@@ -571,8 +571,8 @@ El tipo de justificación queda creado, modificado, activo, inactivo o eliminado
 4. El sistema muestra el formulario: datos personales, tipo y número de documento, correo, teléfono, rol y contraseña temporal.
 5. El Administrador completa el formulario y confirma.
 6. El sistema valida los datos: documento único, correo único y contraseña conforme a la política.
-7. El sistema crea el usuario y su perfil, genera el login, envía el correo de activación y muestra "Usuario creado".
-8. Si el correo de activación no puede enviarse, el sistema conserva el usuario creado y deja una notificación pendiente para reenvío.
+7. El sistema crea el usuario y su perfil, genera el login, envía el correo con las credenciales temporales y muestra "Usuario creado".
+8. Si el correo de credenciales no puede enviarse, el sistema conserva el usuario creado y deja una notificación pendiente para reenvío.
 
 #### Flujos alternativos
 
@@ -674,10 +674,10 @@ Reglas generales:
 
 - La **fecha inicio** debe ser anterior a la **fecha fin**.
 - No se puede crear un trimestre con la fecha fin ya vencida.
-- Al crear, la **fecha inicio debe ser desde mañana** en adelante.
+- Al crear, la **fecha inicio debe ser desde hoy** en adelante (nace Activo si inicia hoy y Futuro si inicia después).
 - Los trimestres no pueden **solaparse** entre sí. Como los rangos no se solapan, solo puede existir un trimestre activo a la vez.
 - **Desactivar un trimestre:** el Administrador acorta la fecha fin (mínimo el día de hoy). Si pone la fecha fin en hoy, el trimestre sigue activo durante todo el día y queda cerrado al día siguiente. No hay cierre instantáneo.
-- Cambiar la fecha de inicio queda **bloqueado si el trimestre ya tiene asistencias** registradas.
+- Cambiar la fecha de inicio queda **bloqueado si el trimestre ya tiene asistencias** registradas (guarda defensiva adicional sobre el congelamiento de trimestres activos).
 - **Eliminar:** un trimestre solo se elimina si no tiene **horarios ni asistencias** asociados. Si tiene cualquiera de los dos, no se elimina.
 - El cierre del trimestre bloquea la edición de asistencia (regla detallada en UC009); no existe ventana de gracia.
 
@@ -692,8 +692,8 @@ Reglas generales:
 3. El Administrador hace click en "Crear trimestre".
 4. El sistema muestra el formulario: nombre, fecha inicio y fecha fin.
 5. El Administrador completa el formulario y guarda.
-6. El sistema valida que: el nombre esté completo; la fecha inicio sea anterior a la fecha fin; la fecha inicio sea desde mañana; las fechas no se solapen con otro trimestre.
-7. El sistema crea el trimestre y calcula su estado (Futuro si la fecha inicio es posterior a hoy).
+6. El sistema valida que: el nombre esté completo; la fecha inicio sea anterior a la fecha fin; la fecha inicio sea desde hoy en adelante; las fechas no se solapen con otro trimestre.
+7. El sistema crea el trimestre y calcula su estado (Activo si inicia hoy; Futuro si la fecha inicio es posterior a hoy).
 8. El sistema muestra "Trimestre creado exitosamente".
 
 #### Flujos alternativos
@@ -706,7 +706,7 @@ Reglas generales:
 #### Excepciones
 
 - **E1 — Solapamiento de fechas:** el sistema muestra "Las fechas se solapan con el trimestre [nombre]" y no guarda.
-- **E2 — Fechas inválidas:** si la fecha inicio no es anterior a la fin, o la fecha inicio no es desde mañana (al crear), el sistema muestra el mensaje correspondiente y no guarda.
+- **E2 — Fechas inválidas:** si la fecha inicio no es anterior a la fin, o la fecha inicio es anterior a hoy (al crear), el sistema muestra el mensaje correspondiente y no guarda.
 - **E3 — Intento de modificar un trimestre cerrado:** el sistema muestra "No se puede modificar un trimestre cerrado" y no permite el cambio.
 - **E4 — Cambiar la fecha inicio de un trimestre con asistencias:** el sistema bloquea el cambio y muestra "No se puede modificar la fecha de inicio de un trimestre que ya tiene asistencia registrada".
 - **E5 — Fecha fin anterior a hoy en un trimestre activo:** el sistema muestra "La fecha fin no puede ser anterior a la fecha actual" y no guarda.
@@ -741,7 +741,7 @@ Los tres primeros estados los determina el sistema automáticamente según las f
 | Activa | Automático (hoy está dentro del rango de fechas) | Fecha fin, programa, código* | Sí | Sí |
 | Finalizada | Automático (la fecha de fin ya pasó) | Nada | No | No |
 | Aplazada | Manual (decisión del Administrador) | Solo fecha fin | No | No |
-| Cancelada | Manual (decisión del Administrador) | Todos los campos | No | No |
+| Cancelada | Manual (decisión del Administrador) | Nada | No | No |
 
 \* El código de la ficha solo puede cambiarse mientras la ficha no tenga materias ni aprendices asociados.
 
@@ -757,7 +757,7 @@ Los tres primeros estados los determina el sistema automáticamente según las f
 3. El Administrador completa el formulario.
 4. El Administrador hace click en "Crear".
 5. El sistema valida que: todos los campos estén completos; el código contenga solo números; el código no esté en uso por otra ficha; la fecha fin no sea anterior a la fecha inicio; la fecha inicio no sea anterior al día de hoy; el programa, la jornada y la modalidad seleccionados sigan activos.
-6. El sistema crea la ficha y le asigna su estado inicial: Activa si arranca hoy (o ya arrancó) y Pendiente si arranca a futuro.
+6. El sistema crea la ficha y le asigna su estado inicial: Activa si arranca hoy y Pendiente si arranca a futuro.
 7. El sistema muestra el mensaje "Ficha creada" y la tarjeta de la nueva ficha en el listado.
 
 #### Flujos alternativos
@@ -801,6 +801,7 @@ La ficha queda creada, modificada, aplazada, cancelada o eliminada según la ope
 - Los horarios son **por trimestre**: cada horario es un día de la semana con hora de inicio y hora de fin. Un trimestre cerrado congela sus horarios: no se pueden crear ni modificar (solo los de trimestres activos o futuros).
 - Todo horario debe:
   - Caer **dentro de la jornada** (TimeSlot) de la ficha (ej. Diurna 6:00–18:00, Nocturna 18:00–22:00). Las materias no pueden salirse de la disponibilidad del grupo.
+  - Cuando la jornada cruza la medianoche (ej. Madrugada 22:00–06:00, con hora fin menor que hora inicio), el horario de la materia sigue iniciando y terminando el mismo día y es válido si cae completo en el tramo nocturno (`hora inicio >= hora inicio de la jornada`) o completo en el tramo de madrugada (`hora fin <= hora fin de la jornada`).
   - Iniciar y terminar **el mismo día** (hora inicio menor que hora fin; sin sesiones que crucen la medianoche).
   - **No solaparse** con ningún otro horario del mismo trimestre dentro de la ficha —ni de esta materia ni de las otras—, porque el grupo de aprendices no puede estar en dos materias a la vez.
 - **Eliminar materia:** se elimina definitivamente **solo si no tiene registros de asistencia**; al eliminarse se borran en cascada sus horarios y excepciones. Si tiene asistencias, no se puede eliminar: se **desactiva** para conservar la auditoría y los registros.
@@ -872,8 +873,8 @@ La materia queda creada, modificada, desactivada o eliminada según la operació
 
 1. El Administrador abre la ficha y hace click en "Gestionar aprendices".
 2. El sistema muestra la lista de aprendices de la ficha —documento, nombre y estado académico de cada uno— y el botón "Añadir aprendiz".
-3. El Administrador hace click en "Añadir aprendiz" e ingresa el número de documento del aprendiz.
-4. El sistema valida que el aprendiz exista, que su cuenta esté activa y que no esté ya matriculado en esta ficha.
+3. El Administrador hace click en "Añadir aprendiz", selecciona el tipo de documento e ingresa el número de documento del aprendiz.
+4. El sistema valida que el aprendiz (par tipo + número de documento) exista, que su cuenta esté activa y que no esté ya matriculado en esta ficha.
 5. El sistema agrega al aprendiz con estado Matriculado y muestra el mensaje "Aprendiz agregado".
 
 #### Flujos alternativos
@@ -888,7 +889,7 @@ La materia queda creada, modificada, desactivada o eliminada según la operació
 - **E1 — Aprendiz no existe o está inactivo:** el sistema muestra "Aprendiz no existe o no está activo" y no realiza la vinculación.
 - **E2 — Aprendiz ya vinculado a la ficha:** si el aprendiz ya tiene un registro en la ficha (matriculado o desvinculado con cualquier motivo), el sistema muestra "Este aprendiz ya tiene un registro en esta ficha" y no lo vincula: no puede volver a la misma ficha.
 - **E3 — Ficha no operativa:** si la ficha está Aplazada, Cancelada o Finalizada, el sistema muestra "No se pueden vincular ni desvincular aprendices en una ficha [estado]" y no ejecuta la operación.
-- **E4 — Datos inválidos:** si el documento ingresado no tiene formato válido, el sistema muestra "Datos inválidos" en el campo correspondiente y no continúa.
+- **E4 — Datos inválidos:** si el tipo o número de documento ingresado no es válido, el sistema muestra "Datos inválidos" en el campo correspondiente y no continúa.
 
 #### Postcondiciones
 
@@ -940,7 +941,7 @@ Ninguna: el caso de uso es de solo lectura y no produce cambios en el sistema.
 - La asistencia se registra por **materia** y **fecha de sesión**, para los aprendices **Matriculados** de la ficha.
 - Solo el **instructor asignado a la materia** registra y modifica su asistencia. Ningún otro instructor toca esa lista.
 - Existen tres estados: **A (Asistió)**, **F (Falla)** y **J (Justificada)**. Un registro nace como A o F; F cambia a J únicamente cuando el instructor aprueba la justificación correspondiente (UC010). El instructor nunca marca J al tomar asistencia.
-- La lista se presenta con todos los aprendices en **Asistió (A)** por defecto; el Instructor cambia a **Falla (F)** solo quienes no asistieron. Cada marcación se guarda al instante. Al guardar la sesión, **todos los aprendices de la lista quedan con un estado explícito**: los que quedaron sin marcar se guardan como Asistió. Solo si la sesión se guardó sin completar la marcación (o se interrumpe la conexión), los aprendices no confirmados quedan **sin registro** ese día y la sesión se muestra como **incompleta** (dato derivado, no un estado del registro).
+- La lista se presenta con todos los aprendices marcados por defecto en **Asistió (A)**; el Instructor cambia a **Falla (F)** solo a quienes no asistieron y confirma con **Guardar asistencia**. Al guardar la sesión completa, **todos los aprendices de la lista quedan con un estado explícito** (los que no se cambiaron se guardan como Asistió). Si el Instructor guarda una sesión parcial sin confirmar a todos los aprendices, los no confirmados quedan **sin registro** ese día y la sesión se muestra como **incompleta** (dato derivado, no un estado del registro).
 - La fecha de sesión debe ser válida en tres sentidos: estar dentro del **trimestre vigente activo**, estar **dentro del rango de fechas de la ficha**, y no ser una fecha futura ni una fecha marcada como excepción no lectiva para esa materia.
 - Mientras el trimestre esté Activo, el instructor puede modificar cualquier registro de asistencia de su materia de ese trimestre; cada cambio queda registrado en auditoría (usuario, fecha/hora, valor anterior, valor nuevo).
 - El horario programado de la materia orienta qué fechas mostrar al instructor, pero no limita en qué fecha se puede registrar asistencia (permite clases de recuperación).
@@ -959,7 +960,7 @@ Ninguna: el caso de uso es de solo lectura y no produce cambios en el sistema.
 1. El Instructor abre una de sus materias y selecciona la fecha de la sesión.
 2. El sistema muestra la lista de aprendices matriculados de la ficha, con su estado actual si ya fueron marcados para esa sesión.
 3. El sistema presenta la lista con todos los aprendices marcados por defecto como **A (Asistió)**; el Instructor solo cambia a **F (Falla)** a quienes no asistieron.
-4. El sistema guarda cada marcación al instante (zona horaria de Colombia, UTC-5).
+4. El Instructor hace click en "Guardar asistencia" y el sistema persiste la sesión (zona horaria de Colombia, UTC-5).
 5. El sistema muestra el mensaje "Asistencia guardada".
 
 #### Flujos alternativos
@@ -968,7 +969,7 @@ Ninguna: el caso de uso es de solo lectura y no produce cambios en el sistema.
 - **A2 — Modificar asistencia:** mientras el trimestre esté Activo, el Instructor selecciona cualquier registro de asistencia de su materia de ese trimestre y lo edita (A o F). El sistema guarda el cambio, registra la modificación en auditoría (usuario, fecha/hora, valor anterior, valor nuevo) y muestra "Asistencia actualizada".
 - **A3 — Bloqueo por cierre de trimestre:** en el momento en que el trimestre pasa a Cerrado —automáticamente al llegar su fecha de fin (UC014)— el sistema bloquea de inmediato cualquier edición de asistencia de ese trimestre, sin excepciones.
 - **A4 — Registrar excepción no lectiva:** el Instructor marca una fecha para su materia con un motivo (festivo, calamidad, día no lectivo). El sistema excluye esa fecha de la exigencia de asistencia de esa materia, de los conteos de fallas y de las alertas (UC013). Mientras la fecha no haya pasado, puede eliminarla o modificarla; si ya pasó, solo puede modificar el motivo.
-- **A5 — Guardar una sesión incompleta:** si el Instructor guarda la sesión sin haber completado la marcación, o la conexión se interrumpe a mitad de camino, el sistema conserva los estados ya guardados; los aprendices cuyas marcaciones no quedaron confirmadas permanecen **sin registro** para esa fecha y la sesión se muestra como incompleta. Al completar la marcación y guardar, la sesión pasa a estar completa y todos los aprendices quedan con estado explícito (los no marcados, como Asistió).
+- **A5 — Guardar una sesión incompleta:** si el Instructor guarda una sesión parcial sin haber completado todas las marcaciones, el sistema conserva los estados confirmados; los aprendices no confirmados permanecen **sin registro** para esa fecha y la sesión se muestra como incompleta. Al completar la marcación y volver a guardar, la sesión pasa a estar completa y todos los aprendices quedan con estado explícito (los no marcados, como Asistió).
 
 #### Excepciones
 
@@ -978,11 +979,11 @@ Ninguna: el caso de uso es de solo lectura y no produce cambios en el sistema.
 - **E4 — Fecha marcada como excepción no lectiva para esa materia:** el sistema muestra "Esta fecha está marcada como no lectiva, no se puede registrar asistencia".
 - **E5 — Ficha sin aprendices activos:** el sistema muestra "No hay aprendices activos en esta ficha" en lugar de la lista de asistencia.
 - **E6 — Materia sin instructor asignado:** la materia no está disponible para tomar asistencia; el sistema muestra "Esta materia no tiene instructor asignado. Contacta al Administrador".
-- **E7 — Pérdida de conexión durante el registro:** el sistema conserva las marcaciones ya guardadas (guardado automático) y solo se pierde la marcación en curso no confirmada.
+- **E7 — Pérdida de conexión durante el envío:** si la conexión se interrumpe al guardar la sesión, el sistema informa el error de conexión para que el Instructor reintente el envío sin perder los cambios en pantalla (el guardado de sesión es idempotente).
 
 #### Postcondiciones
 
-Las asistencias quedan registradas o actualizadas con guardado automático, o bloqueadas de inmediato si el trimestre fue cerrado. Cada registro conserva estado (A, F o J), fecha/hora de marcación (zona horaria de Colombia), instructor que registró y materia. Toda modificación queda en auditoría. Ninguna excepción no lectiva pasada se elimina: su precedente queda en el historial.
+Las asistencias quedan registradas o actualizadas por sesión, o bloqueadas de inmediato si el trimestre fue cerrado. Cada registro conserva estado (A, F o J), fecha/hora de marcación (zona horaria de Colombia), instructor que registró y materia. Toda modificación queda en auditoría. Ninguna excepción no lectiva pasada se elimina: su precedente queda en el historial.
 
 
 ## Módulo: Justificaciones
@@ -1046,14 +1047,14 @@ La justificación queda creada, editada, cancelada o subsanada según la operaci
 
 ### UC010 — Gestionar justificaciones
 
-**Actor:** Instructor
+**Actor:** Instructor / Administrador (respaldo operativo)
 
 **Descripción:** Permite revisar, aprobar o rechazar las justificaciones de inasistencia que envían los aprendices (UC011). Una justificación cubre un **período** (rango de fechas) y una o varias **materias afectadas**; por cada materia se genera una decisión independiente. Cada instructor decide únicamente la parte de las materias que dicta, de modo que una misma justificación puede aprobarse en una materia y rechazarse en otra.
 
 #### Reglas de decisión
 
 - Una justificación se compone de un período (fecha inicio–fecha fin) y un conjunto de materias afectadas. Por cada materia el sistema mantiene una **decisión independiente**.
-- Solo el **instructor asignado a la materia** decide su parte. Si el Administrador cambia el instructor de la materia, decide el asignado al momento de la decisión, aunque la falla la haya registrado otro instructor.
+- Solo el **instructor asignado a la materia** decide su parte. Si el Administrador cambia el instructor de la materia, decide el asignado al momento de la decisión, aunque la falla la haya registrado otro instructor. El Administrador también puede decidir cualquier parte como respaldo operativo (por ejemplo, ante ausencia o incapacidad del instructor), quedando registrado en auditoría.
 - **Aprobar:** todas las fallas (**F**) del aprendiz en esa materia dentro del período pasan a **J (Justificada)**; se notifica al aprendiz y, si la aprobación reduce el conteo de fallas no justificadas por debajo del umbral vigente, la alerta asociada se resuelve automáticamente (UC013).
 - **Rechazar:** el sistema exige un motivo de rechazo, lo registra y notifica al aprendiz indicando el motivo.
 - **Marca de plazo:** la justificación se clasifica al enviarse como **en tiempo** o **fuera de tiempo**, según los días hábiles configurados (UC019) contados desde el día hábil siguiente a la última falla del período. Esta marca no cambia con la decisión: una justificación puede estar "aprobada en una materia y fuera de tiempo". Para aprobar la parte de una justificación fuera de tiempo, el instructor debe registrar un **motivo adicional** de la excepción.
@@ -1088,7 +1089,7 @@ La justificación queda creada, editada, cancelada o subsanada según la operaci
 - **E1 — Intento de rechazar sin motivo:** el sistema exige el campo de motivo de rechazo; si está vacío, no permite confirmar la acción.
 - **E2 — La parte ya no está pendiente:** si entre que el Instructor abrió la justificación y tomó la decisión, el aprendiz la editó o la canceló, el sistema muestra "Esta justificación ya no está pendiente" y no aplica la decisión.
 - **E3 — Soporte adjunto no disponible o corrupto:** si el archivo no puede visualizarse, el sistema muestra "El archivo adjunto no está disponible" y permite al Instructor rechazar con el motivo "soporte no legible".
-- **E4 — Instructor no autorizado:** si quien intenta decidir no es el instructor asignado a la materia, el sistema muestra "Esta justificación pertenece a la materia de otro instructor" y no aplica la decisión.
+- **E4 — Instructor no autorizado:** si quien intenta decidir no es el instructor asignado a la materia ni un Administrador, el sistema muestra "Esta justificación pertenece a la materia de otro instructor" y no aplica la decisión.
 
 #### Postcondiciones
 
@@ -1099,7 +1100,7 @@ Cada parte (materia) queda en estado final (Aprobada, Rechazada o Cancelada) y l
 
 ### UC013 — Gestionar alertas de inasistencia
 
-**Actor:** Sistema (genera y resuelve) / Instructor (consulta y atiende) / Aprendiz (recibe el aviso)
+**Actor:** Sistema (genera y resuelve) / Instructor (consulta y atiende) / Administrador (consulta global e historial) / Aprendiz (recibe el aviso)
 
 **Descripción:** El sistema evalúa automáticamente la asistencia de los aprendices y genera alertas cuando superan los umbrales configurados, para apoyar el seguimiento de permanencia. Existen dos tipos de alerta: por **fallas consecutivas** (por materia) y por **fallas acumuladas** (por ficha). Los umbrales y plazos se configuran en UC019 (Configuración global). Una alerta es un hecho de negocio con estado propio; su aviso al usuario se realiza mediante notificaciones (UC018).
 
@@ -1204,10 +1205,10 @@ La notificación queda leída o no leída según la acción del usuario. El esta
 - La información se calcula al momento de consultar; no se almacena.
 - Los indicadores que dependen del trimestre usan el **trimestre activo**; si no hay ninguno, se muestran vacíos con el mensaje "No hay un trimestre activo".
 
-##### Panel de Administrador (ya implementado — no se modifica)
+##### Panel de Administrador
 
 - Total de usuarios, fichas activas, total de programas y total de modalidades.
-- Últimas 5 fichas creadas: código, programa, instructor y estado.
+- Últimas 5 fichas creadas: código, programa, jornada y estado.
 
 ##### Panel de Instructor
 
@@ -1276,8 +1277,8 @@ Documenta únicamente **dependencias de datos y precondiciones**, no relaciones 
 | UC017 Consultar mis fichas y materias | Sesión Instructor; materias asignadas (UC015) | Instructor |
 | UC009 Listas de asistencia | Sesión Instructor; materia asignada (UC015); ficha Activa (UC007); trimestre activo (UC014); aprendices matriculados (UC008) | Instructor |
 | UC011 Asistencia (Aprendiz) | Sesión Aprendiz; matriculado en ficha (UC008); tipos de justificación (UC016); configuración (UC019); trimestre activo (UC014) | Aprendiz |
-| UC010 Justificaciones | Sesión Instructor; justificación pendiente (UC011); configuración (UC019); alertas (UC013) | Instructor |
-| UC013 Alertas | Trimestre activo (UC014); asistencia (UC009); justificaciones (UC010); configuración (UC019); notificaciones (UC018) | Sistema / Instructor / Aprendiz |
+| UC010 Justificaciones | Sesión Instructor o Admin; justificación pendiente (UC011); configuración (UC019); alertas (UC013) | Instructor / Administrador |
+| UC013 Alertas | Trimestre activo (UC014); asistencia (UC009); justificaciones (UC010); configuración (UC019); notificaciones (UC018) | Sistema / Instructor / Administrador / Aprendiz |
 | UC018 Notificaciones | Sesión activa (UC002) | Usuario |
 | UC023 Dashboard | Sesión activa (UC002); datos de fichas, materias, asistencia, justificaciones y alertas | Usuario (según rol) |
 
@@ -1285,12 +1286,5 @@ Documenta únicamente **dependencias de datos y precondiciones**, no relaciones 
 
 - **Reportes** descartados para esta versión.
 - **Multi-rol simultáneo:** una cuenta tiene un solo rol; se admite el cambio de rol conservando historia.
-- **Invalidación inmediata de sesión al desactivar una cuenta:** la sesión expira con el token (máximo 24 h).
+- **Invalidación inmediata de sesión al desactivar una cuenta:** la sesión expira con el token (máximo 24 h, o 30 días con "mantener sesión").
 - **Sesiones que cruzan medianoche:** por ahora toda sesión empieza y termina el mismo día.
-
-## Pendientes de implementación (modelo de datos)
-
-Estos cambios acompañan las reglas nuevas y aún no están implementados:
-
-- Utilidad de **días hábiles** (lunes a viernes) para los plazos.
-- Lógica de negocio de asistencia, justificaciones y alertas (hoy son CRUD sin reglas).
