@@ -1,14 +1,33 @@
-/*
-* Bootstrap overrides https://v4-alpha.getbootstrap.com/getting-started/options/
-* All values defined in bootstrap source
-* https://github.com/twbs/bootstrap/blob/v4-dev/scss/_variables.scss can be overwritten here
-* Make sure not to add !default to values here
-*/
+@import 'tokens';
 
-$primary: #16c829;
-$primary-hover: #12a822;
+// Bootstrap variable overrides unified with SENA tokens
+$primary: $sena-primary;
+$primary-hover: $sena-primary-hover;
+$success: $sena-primary;
+$danger: #dc2626;
+$warning: #d97706;
+$info: #0284c7;
+$navbar-primary: $sena-primary-soft;
 
-$navbar-primary: #f1faf2;
+$body-bg: $sena-bg-canvas;
+$body-color: $sena-text;
+$headings-color: $sena-ink;
+$link-color: $sena-primary;
+$link-hover-color: $sena-primary-hover;
 
-$font-family-sans-serif: 'Source Sans Pro', sans-serif;
-$font-family-serif: 'Source Sans Pro', sans-serif;
+$border-color: $sena-border;
+$border-radius: 0.5rem;
+$border-radius-lg: 0.625rem;
+
+$font-family-sans-serif:
+  'Source Sans Pro',
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  Roboto,
+  sans-serif;
+
+$input-bg: $sena-bg-subtle;
+$input-border-color: $sena-border;
+$input-focus-border-color: $sena-brand;
+$input-focus-box-shadow: 0 0 0 0.2rem rgba(57, 169, 0, 0.18);

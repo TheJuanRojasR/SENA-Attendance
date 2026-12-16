@@ -1,0 +1,73 @@
+// ==========================================================================
+// SENA-Attendance Design Tokens (F1)
+// Unifica la paleta institucional SENA con contraste WCAG 2.1 AA sobre
+// el sistema visual existente (header verde oscuro, titulos navy y canvas claro).
+// ==========================================================================
+
+$sena-brand: #39a900;
+$sena-primary: #2b7a00;
+$sena-primary-hover: #1e5c00;
+$sena-primary-dark: #1e7018;
+$sena-primary-soft: #eaf5e6;
+
+$sena-ink: #112236;
+$sena-text: #2c3e50;
+$sena-text-muted: #5c6c7c;
+
+$sena-bg-canvas: #f8f9fa;
+$sena-bg-surface: #ffffff;
+$sena-bg-subtle: #f1f3f5;
+$sena-bg-sidebar: #f5f6f8;
+
+$sena-border: #e2e8f0;
+$sena-border-subtle: #edf2f7;
+
+$sena-success-text: #1e6b00;
+$sena-success-bg: #eaf5e6;
+$sena-warning-text: #9a4d00;
+$sena-warning-bg: #fef3c7;
+$sena-danger-text: #b91c1c;
+$sena-danger-bg: #fee2e2;
+$sena-info-text: #075985;
+$sena-info-bg: #e0f2fe;
+$sena-neutral-text: #4b5563;
+$sena-neutral-bg: #f1f3f5;
+
+:root {
+  --sena-brand: #{$sena-brand};
+  --sena-primary: #{$sena-primary};
+  --sena-primary-hover: #{$sena-primary-hover};
+  --sena-primary-dark: #{$sena-primary-dark};
+  --sena-primary-soft: #{$sena-primary-soft};
+
+  --sena-ink: #{$sena-ink};
+  --sena-text: #{$sena-text};
+  --sena-text-muted: #{$sena-text-muted};
+
+  --sena-bg-canvas: #{$sena-bg-canvas};
+  --sena-bg-surface: #{$sena-bg-surface};
+  --sena-bg-subtle: #{$sena-bg-subtle};
+  --sena-bg-sidebar: #{$sena-bg-sidebar};
+
+  --sena-border: #{$sena-border};
+  --sena-border-subtle: #{$sena-border-subtle};
+
+  --sena-success-text: #{$sena-success-text};
+  --sena-success-bg: #{$sena-success-bg};
+  --sena-warning-text: #{$sena-warning-text};
+  --sena-warning-bg: #{$sena-warning-bg};
+  --sena-danger-text: #{$sena-danger-text};
+  --sena-danger-bg: #{$sena-danger-bg};
+  --sena-info-text: #{$sena-info-text};
+  --sena-info-bg: #{$sena-info-bg};
+  --sena-neutral-text: #{$sena-neutral-text};
+  --sena-neutral-bg: #{$sena-neutral-bg};
+
+  --sena-radius-sm: 6px;
+  --sena-radius-md: 8px;
+  --sena-radius-lg: 10px;
+  --sena-radius-pill: 9999px;
+
+  --sena-shadow-xs: 0 1px 2px rgba(17, 34, 54, 0.05);
+  --sena-shadow-sm: 0 2px 8px rgba(17, 34, 54, 0.06);
+}

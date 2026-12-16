@@ -4,35 +4,38 @@
   .dashboard-header {
     .header-text {
       h2 {
-        color: #112236;
-        font-size: 1.8rem;
+        color: var(--sena-ink);
+        font-size: 1.75rem;
       }
       p {
         max-width: 850px;
         font-size: 0.95rem;
+        color: var(--sena-text-muted);
       }
     }
 
     .header-actions {
       .btn {
         padding: 0.5rem 1.2rem;
-        border-radius: 8px;
+        border-radius: var(--sena-radius-md);
         font-weight: 600;
         font-size: 0.9rem;
       }
       .btn-outline-success {
-        color: #16c829;
-        border-color: #16c829;
+        color: var(--sena-primary);
+        border-color: var(--sena-primary);
         background-color: transparent;
         &:hover {
-          background-color: #e8f5e9;
+          background-color: var(--sena-primary-soft);
+          color: var(--sena-primary-hover);
         }
       }
       .btn-success {
-        background-color: #1a6b0c; // Verde oscuro del mockup
-        border-color: #1a6b0c;
+        background-color: var(--sena-primary);
+        border-color: var(--sena-primary);
         &:hover {
-          background-color: #14550a;
+          background-color: var(--sena-primary-hover);
+          border-color: var(--sena-primary-hover);
         }
       }
     }
@@ -40,10 +43,10 @@
 
   .kpi-cards-container {
     .kpi-card {
-      border: 1px solid #dcdcdc;
-      border-radius: 4px;
+      border: 1px solid var(--sena-border);
+      border-radius: var(--sena-radius-lg);
       padding: 1.5rem;
-      box-shadow: none;
+      box-shadow: var(--sena-shadow-xs);
 
       .icon-wrapper {
         width: 45px;
@@ -51,11 +54,11 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 8px;
+        border-radius: var(--sena-radius-md);
 
         &.green-bg {
-          background-color: #e8f5e9;
-          color: #2e7d32;
+          background-color: var(--sena-primary-soft);
+          color: var(--sena-success-text);
         }
 
         .kpi-icon {
@@ -71,63 +74,65 @@
         font-size: 0.75rem;
         letter-spacing: 0.5px;
         font-weight: 700;
+        color: var(--sena-text-muted);
       }
 
       .kpi-value {
         font-size: 2.2rem;
-        color: #1a6b0c !important;
+        font-variant-numeric: tabular-nums;
+        color: var(--sena-primary) !important;
       }
     }
   }
 
   .recent-grades-card {
-    border: 1px solid #dcdcdc;
-    border-radius: 4px;
-    box-shadow: none;
+    border: 1px solid var(--sena-border);
+    border-radius: var(--sena-radius-lg);
+    box-shadow: var(--sena-shadow-xs);
     overflow: hidden;
 
     .bg-light {
-      background-color: #f8f9fa !important;
+      background-color: var(--sena-bg-canvas) !important;
     }
 
     .custom-dashboard-table {
       th {
-        border-bottom: 2px solid #eaeaea;
-        //border-top: none;
+        border-bottom: 2px solid var(--sena-border-subtle);
         font-size: 0.75rem;
         font-weight: 700;
         letter-spacing: 0.5px;
-        padding: 1.2rem 0.5rem;
+        padding: 1.1rem 0.5rem;
+        color: var(--sena-text-muted);
       }
       td {
         vertical-align: middle;
         padding: 1rem 0.5rem;
-        border-bottom: 1px solid #eaeaea;
+        border-bottom: 1px solid var(--sena-border-subtle);
       }
 
       .status-badge {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
         font-weight: 700;
-        padding: 0.3rem 0.6rem;
-        border-radius: 4px;
+        padding: 0.3rem 0.65rem;
+        border-radius: var(--sena-radius-pill);
         text-transform: uppercase;
 
         &.status-active {
-          background-color: #81c784; // Verde claro (fondo badge)
-          color: #ffffff;
+          background-color: var(--sena-success-bg);
+          color: var(--sena-success-text);
         }
         &.status-pending {
-          background-color: #ffcdd2; // Rosa claro
-          color: #c62828;
+          background-color: var(--sena-danger-bg);
+          color: var(--sena-danger-text);
         }
       }
 
       .action-icon {
-        color: #757575;
+        color: var(--sena-text-muted);
         font-size: 1.1rem;
-        transition: color 0.2s;
+        transition: color 0.15s ease;
         &:hover {
-          color: #112236;
+          color: var(--sena-ink);
         }
       }
     }
