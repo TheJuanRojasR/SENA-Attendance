@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Badge, Button, Col, Row, Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, TextFormat, getPaginationState } from 'react-jhipster';
+import { Button, Col, Row, Table } from 'react-bootstrap';
+import { TextFormat, getPaginationState } from 'react-jhipster';
 import { useLocation, useNavigate } from 'react-router';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -8,6 +8,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { APP_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 import { hasAnyAuthority } from 'app/shared/auth/private-route';
+import { ActionButton, ActionIconGroup, EmptyState, EntityCard, EntityPagination, PageHeader, StatusBadge } from 'app/shared/components';
 import { Authority } from 'app/shared/jhipster/constants';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
@@ -21,10 +22,7 @@ const typeLabel: Record<string, string> = {
 };
 
 // Resuelve a dónde navegar al abrir una notificación (paso 3 de UC018): solo si la referencia
-// es de un tipo conocido y el rol actual puede realmente leer ese objeto. La justificación de
-// UC011 solo la lee su dueño (Aprendiz) o el Admin; la bandeja de decisión (UC010) del
-// instructor no tiene una ruta de detalle por id de justificación, así que no hay a dónde
-// llevarlo. Una alerta (UC013) solo la lee Admin/Instructor; el aprendiz solo recibe el aviso.
+// es de un tipo conocido y el rol actual puede realmente leer ese objeto.
 const resolveReferenceLink = (referenceType: string | null | undefined, referenceId: string | null | undefined, authorities: string[]) => {
   if (!referenceType || !referenceId) {
     return undefined;
@@ -126,87 +124,112 @@ export const Notification = () => {
 
   return (
     <div>
-      <h2 id="notification-heading" data-cy="NotificationHeading">
-        Notificaciones {unreadCount > 0 && <Badge bg="danger">{unreadCount} sin leer</Badge>}
-        <div className="d-flex justify-content-end">
-          <Button variant="outline-secondary" onClick={handleMarkAllAsRead} disabled={unreadCount === 0}>
+      <PageHeader
+        section="NOTIFICACIONES"
+        title={
+          <span className="d-inline-flex flex-wrap align-items-center gap-2">
+            <span>Notificaciones</span>
+            {unreadCount > 0 ? <StatusBadge variant="danger" label={`${unreadCount} sin leer`} /> : null}
+          </span>
+        }
+        description="Consulta tus avisos de credenciales, estado de justificaciones y alertas de inasistencia."
+        headingId="notification-heading"
+        headingDataCy="NotificationHeading"
+        actions={
+          <Button type="button" className="btn-sena-outline" onClick={handleMarkAllAsRead} disabled={unreadCount === 0}>
             <FontAwesomeIcon icon="check" /> Marcar todas como leídas
           </Button>
-        </div>
-      </h2>
-      <Row className="mb-3">
-        <Col md="3">
-          <label htmlFor="read-filter">Estado</label>
-          <select id="read-filter" className="form-select" value={readFilter} onChange={e => setReadFilter(e.target.value)}>
-            <option value="">Todas</option>
-            <option value="false">No leídas</option>
-            <option value="true">Leídas</option>
-          </select>
-        </Col>
-        <Col md="3">
-          <label htmlFor="type-filter">Tipo</label>
-          <select id="type-filter" className="form-select" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
-            <option value="">Todos</option>
-            <option value="CREDENTIALS">Credenciales</option>
-            <option value="JUSTIFICACION">Justificación</option>
-            <option value="ALERTA">Alerta de inasistencia</option>
-          </select>
-        </Col>
-      </Row>
-      <div className="table-responsive">
-        {notificationList?.length > 0 ? (
-          <Table responsive>
-            <thead>
-              <tr>
-                <th>Tipo</th>
-                <th>Mensaje</th>
-                <th>Fecha</th>
-                <th>Estado</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {notificationList.map(notification => (
-                <tr key={`entity-${notification.id}`} className={notification.read ? '' : 'fw-bold'}>
-                  <td>{typeLabel[notification.tipo ?? ''] ?? notification.tipo}</td>
-                  <td>{notification.mensaje}</td>
-                  <td>
-                    {notification.createdDate ? <TextFormat type="date" value={notification.createdDate} format={APP_DATE_FORMAT} /> : null}
-                  </td>
-                  <td>
-                    <Badge bg={notification.read ? 'secondary' : 'warning'}>{notification.read ? 'Leída' : 'No leída'}</Badge>
-                  </td>
-                  <td className="text-end">
-                    <Button variant="info" size="sm" onClick={() => handleOpen(notification)}>
-                      <FontAwesomeIcon icon="eye" /> <span className="d-none d-md-inline">Abrir</span>
-                    </Button>
-                  </td>
+        }
+      />
+
+      <EntityCard>
+        <Row className="g-3 mb-3">
+          <Col md="3">
+            <label htmlFor="read-filter" className="form-label filter-toolbar-label">
+              Estado
+            </label>
+            <select
+              id="read-filter"
+              className="form-select"
+              value={readFilter}
+              onChange={e => {
+                setReadFilter(e.target.value);
+                setPaginationState(prev => ({ ...prev, activePage: 1 }));
+              }}
+            >
+              <option value="">Todas</option>
+              <option value="false">No leídas</option>
+              <option value="true">Leídas</option>
+            </select>
+          </Col>
+          <Col md="3">
+            <label htmlFor="type-filter" className="form-label filter-toolbar-label">
+              Tipo
+            </label>
+            <select
+              id="type-filter"
+              className="form-select"
+              value={typeFilter}
+              onChange={e => {
+                setTypeFilter(e.target.value);
+                setPaginationState(prev => ({ ...prev, activePage: 1 }));
+              }}
+            >
+              <option value="">Todos</option>
+              <option value="CREDENTIALS">Credenciales</option>
+              <option value="JUSTIFICACION">Justificación</option>
+              <option value="ALERTA">Alerta de inasistencia</option>
+            </select>
+          </Col>
+        </Row>
+
+        <div className="table-responsive">
+          {notificationList?.length > 0 ? (
+            <Table className="custom-table" hover responsive>
+              <thead>
+                <tr>
+                  <th>TIPO</th>
+                  <th>MENSAJE</th>
+                  <th>FECHA</th>
+                  <th>ESTADO</th>
+                  <th className="text-end">ACCIONES</th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          !loading && <div className="alert alert-success">No tienes notificaciones.</div>
-        )}
-      </div>
-      {totalItems ? (
-        <div className={notificationList && notificationList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
-              activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
-              totalItems={totalItems}
-            />
-          </div>
+              </thead>
+              <tbody>
+                {notificationList.map(notification => (
+                  <tr key={`entity-${notification.id}`} className={notification.read ? undefined : 'fw-bold'}>
+                    <td>{typeLabel[notification.tipo ?? ''] ?? notification.tipo}</td>
+                    <td>{notification.mensaje}</td>
+                    <td className="tabular-nums">
+                      {notification.createdDate ? (
+                        <TextFormat type="date" value={notification.createdDate} format={APP_DATE_FORMAT} />
+                      ) : null}
+                    </td>
+                    <td>
+                      <StatusBadge variant={notification.read ? 'inactive' : 'warning'} label={notification.read ? 'Leída' : 'No leída'} />
+                    </td>
+                    <td className="text-end">
+                      <ActionIconGroup>
+                        <ActionButton icon="eye" title="Abrir notificación" onClick={() => handleOpen(notification)} />
+                      </ActionIconGroup>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          ) : (
+            !loading && <EmptyState icon="bell" message="No tienes notificaciones." />
+          )}
         </div>
-      ) : (
-        ''
-      )}
+
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={Boolean(notificationList && notificationList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };

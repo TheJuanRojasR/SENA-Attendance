@@ -8,6 +8,7 @@ export interface IAlertQueryParams extends IQueryParams {
   type?: string;
   state?: string;
   gradeId?: string;
+  trimesterId?: string;
   studentId?: string;
   from?: string;
   to?: string;
@@ -33,7 +34,7 @@ const apiUrl = 'api/alerts';
 // Admin -> todas). Por defecto ordenada por generatedAt,desc.
 export const getEntities = createAsyncThunk(
   'alert/fetch_entity_list',
-  async ({ page, size, sort, type, state, gradeId, studentId, from, to }: IAlertQueryParams) => {
+  async ({ page, size, sort, type, state, gradeId, trimesterId, studentId, from, to }: IAlertQueryParams) => {
     const params = new URLSearchParams();
     if (page !== undefined) {
       params.set('page', `${page}`);
@@ -52,6 +53,9 @@ export const getEntities = createAsyncThunk(
     }
     if (gradeId) {
       params.set('gradeId', gradeId);
+    }
+    if (trimesterId) {
+      params.set('trimesterId', trimesterId);
     }
     if (studentId) {
       params.set('studentId', studentId);

@@ -15,6 +15,8 @@ export interface IJustificationDetails {
   requestDate?: dayjs.Dayjs;
   outOfTimeReason?: string;
   lateDecision?: boolean;
+  decidedBy?: string;
+  responseOverdue?: boolean;
   classSection?: IClassSection;
   justification?: IJustification;
 }

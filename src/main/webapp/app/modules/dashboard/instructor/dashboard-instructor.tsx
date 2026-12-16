@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
-import { Alert, Card, Table } from 'react-bootstrap';
+import { Alert, Col, Row, Table } from 'react-bootstrap';
 import { Link } from 'react-router';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 import { getDashboard } from 'app/modules/dashboard/dashboard.reducer';
+import { EmptyState, EntityCard, StatKpiCard } from 'app/shared/components';
 
 // UC023, panel de Instructor: pendingJustifications, activeAlerts, assignedSubjects/Grades/
 // Apprentices se calculan siempre (independientes de trimestre); todayClasses/upcomingClasses
@@ -20,91 +21,124 @@ export const InstructorDashboard = () => {
   const upcomingClasses = dashboard.upcomingClasses ?? [];
 
   return (
-    <div>
-      <div className="card-container d-flex justify-content-around mb-4 flex-wrap">
-        <Card className="statistics-card">
-          <p>Justificaciones pendientes</p>
-          <p className="card-data">{dashboard.pendingJustifications ?? 0}</p>
-          <Link to="/justification-details">Ir a la bandeja</Link>
-        </Card>
-        <Card className="statistics-card">
-          <p>Alertas activas</p>
-          <p className="card-data">{dashboard.activeAlerts ?? 0}</p>
-          <Link to="/alert">Ver alertas</Link>
-        </Card>
-        <Card className="statistics-card">
-          <p>Materias asignadas</p>
-          <p className="card-data">{dashboard.assignedSubjects ?? 0}</p>
-        </Card>
-        <Card className="statistics-card">
-          <p>Fichas a mi cargo</p>
-          <p className="card-data">{dashboard.assignedGrades ?? 0}</p>
-          <Link to="/class-section/mine">Ver mis fichas</Link>
-        </Card>
-        <Card className="statistics-card">
-          <p>Aprendices a mi cargo</p>
-          <p className="card-data">{dashboard.assignedApprentices ?? 0}</p>
-        </Card>
-      </div>
+    <div className="d-flex flex-column gap-4">
+      <Row className="g-3">
+        <Col md="6" lg="4" xl="2" className="flex-grow-1">
+          <StatKpiCard
+            title="Justificaciones pendientes"
+            value={dashboard.pendingJustifications ?? 0}
+            icon="clipboard-check"
+            tone="warning"
+            subtitle={<Link to="/justification-details">Ir a la bandeja</Link>}
+          />
+        </Col>
+        <Col md="6" lg="4" xl="2" className="flex-grow-1">
+          <StatKpiCard
+            title="Alertas activas"
+            value={dashboard.activeAlerts ?? 0}
+            icon="triangle-exclamation"
+            tone="danger"
+            subtitle={<Link to="/alert">Ver alertas</Link>}
+          />
+        </Col>
+        <Col md="6" lg="4" xl="2" className="flex-grow-1">
+          <StatKpiCard title="Materias asignadas" value={dashboard.assignedSubjects ?? 0} icon="book-open" tone="info" />
+        </Col>
+        <Col md="6" lg="6" xl="3" className="flex-grow-1">
+          <StatKpiCard
+            title="Fichas a mi cargo"
+            value={dashboard.assignedGrades ?? 0}
+            icon="th-large"
+            tone="success"
+            subtitle={<Link to="/class-section/mine">Ver mis fichas</Link>}
+          />
+        </Col>
+        <Col md="6" lg="6" xl="3" className="flex-grow-1">
+          <StatKpiCard title="Aprendices a mi cargo" value={dashboard.assignedApprentices ?? 0} icon="user-graduate" tone="success" />
+        </Col>
+      </Row>
 
       {dashboard.trimesterMessage ? (
-        <Alert variant="info">{dashboard.trimesterMessage}</Alert>
+        <Alert variant="info" className="mb-0">
+          {dashboard.trimesterMessage}
+        </Alert>
       ) : (
-        <>
-          <h3>Clases de hoy</h3>
-          {todayClasses.length === 0 ? (
-            <p className="text-muted">No tienes clases programadas hoy.</p>
-          ) : (
-            <Table responsive size="sm">
-              <thead>
-                <tr>
-                  <th>Materia</th>
-                  <th>Ficha</th>
-                  <th>Horario</th>
-                </tr>
-              </thead>
-              <tbody>
-                {todayClasses.map((session, index) => (
-                  <tr key={`${session.classSectionId}-${index}`}>
-                    <td>{session.subjectName}</td>
-                    <td>{session.gradeCode}</td>
-                    <td>
-                      {session.startTime} - {session.endTime}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
+        <Row className="g-4">
+          <Col lg="6">
+            <EntityCard className="h-100">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <h3 className="h5 fw-bold mb-0">Clases de hoy</h3>
+                <Link to="/attendance/session" className="btn btn-sena-primary btn-sm">
+                  Tomar asistencia
+                </Link>
+              </div>
+              {todayClasses.length === 0 ? (
+                <EmptyState icon="clock" message="No tienes clases programadas hoy." />
+              ) : (
+                <div className="table-responsive">
+                  <Table className="custom-table" hover responsive size="sm">
+                    <thead>
+                      <tr>
+                        <th>MATERIA</th>
+                        <th>FICHA</th>
+                        <th>HORARIO</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {todayClasses.map((session, index) => (
+                        <tr key={`${session.classSectionId}-${index}`}>
+                          <td className="fw-bold">{session.subjectName}</td>
+                          <td>
+                            <span className="badge-initials tabular-nums">{session.gradeCode}</span>
+                          </td>
+                          <td className="tabular-nums">
+                            {session.startTime} - {session.endTime}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+            </EntityCard>
+          </Col>
 
-          <h3>Próximas clases</h3>
-          {upcomingClasses.length === 0 ? (
-            <p className="text-muted">No tienes próximas clases programadas.</p>
-          ) : (
-            <Table responsive size="sm">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Materia</th>
-                  <th>Ficha</th>
-                  <th>Horario</th>
-                </tr>
-              </thead>
-              <tbody>
-                {upcomingClasses.map((session, index) => (
-                  <tr key={`${session.classSectionId}-${index}`}>
-                    <td>{session.date}</td>
-                    <td>{session.subjectName}</td>
-                    <td>{session.gradeCode}</td>
-                    <td>
-                      {session.startTime} - {session.endTime}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
-        </>
+          <Col lg="6">
+            <EntityCard className="h-100">
+              <h3 className="h5 fw-bold mb-3">Próximas clases</h3>
+              {upcomingClasses.length === 0 ? (
+                <EmptyState icon="calendar-alt" message="No tienes próximas clases programadas." />
+              ) : (
+                <div className="table-responsive">
+                  <Table className="custom-table" hover responsive size="sm">
+                    <thead>
+                      <tr>
+                        <th>FECHA</th>
+                        <th>MATERIA</th>
+                        <th>FICHA</th>
+                        <th>HORARIO</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {upcomingClasses.map((session, index) => (
+                        <tr key={`${session.classSectionId}-${index}`}>
+                          <td className="tabular-nums">{session.date}</td>
+                          <td className="fw-bold">{session.subjectName}</td>
+                          <td>
+                            <span className="badge-initials tabular-nums">{session.gradeCode}</span>
+                          </td>
+                          <td className="tabular-nums">
+                            {session.startTime} - {session.endTime}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+            </EntityCard>
+          </Col>
+        </Row>
       )}
     </div>
   );

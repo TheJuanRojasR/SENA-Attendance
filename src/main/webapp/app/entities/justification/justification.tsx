@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Badge, Button, Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, TextFormat, Translate, getPaginationState } from 'react-jhipster';
+import { Table } from 'react-bootstrap';
+import { TextFormat, getPaginationState } from 'react-jhipster';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
@@ -8,16 +8,32 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { APP_LOCAL_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import {
+  ActionIconGroup,
+  ActionLink,
+  EmptyState,
+  EntityCard,
+  EntityPagination,
+  PageHeader,
+  StatusBadge,
+  StatusBadgeVariant,
+} from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
 import { getEntities } from './justification.reducer';
 
-const stateVariant: Record<string, string> = {
-  PENDIENTE: 'warning',
-  ACEPTADA: 'success',
-  RECHAZADA: 'danger',
-  CANCELADA: 'secondary',
+const getPartBadgeVariant = (state?: string | null): StatusBadgeVariant => {
+  switch (state) {
+    case 'ACEPTADA':
+      return 'active';
+    case 'RECHAZADA':
+      return 'danger';
+    case 'PENDIENTE':
+      return 'pending';
+    default:
+      return 'inactive';
+  }
 };
 
 export const Justification = () => {
@@ -96,105 +112,100 @@ export const Justification = () => {
 
   return (
     <div>
-      <h2 id="justification-heading" data-cy="JustificationHeading">
-        Mis justificaciones
-        <div className="d-flex justify-content-end">
-          <Link to="/justification/new" className="btn btn-primary jh-create-entity" id="jh-create-entity" data-cy="entityCreateButton">
-            <FontAwesomeIcon icon="plus" />
-            &nbsp;Justificar fallas
-          </Link>
-        </div>
-      </h2>
-      <p>Consulta el estado de tus justificaciones de inasistencia. Cada materia afectada se decide por separado.</p>
-      <div className="table-responsive">
-        {justificationList?.length > 0 ? (
-          <Table responsive>
-            <thead>
-              <tr>
-                <th className="hand" onClick={sort('startDate')}>
-                  Período <FontAwesomeIcon icon={getSortIconByFieldName('startDate')} />
-                </th>
-                <th>Materias afectadas</th>
-                <th>Tipo</th>
-                <th>Plazo</th>
-                <th>Estado de las partes</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {justificationList.map(justification => (
-                <tr key={`entity-${justification.id}`} data-cy="entityTable">
-                  <td>
-                    <Button as={Link as any} to={`/justification/${justification.id}`} variant="link" size="sm">
-                      {justification.startDate ? (
-                        <TextFormat type="date" value={justification.startDate} format={APP_LOCAL_DATE_FORMAT} />
-                      ) : null}
-                      {' – '}
-                      {justification.endDate ? (
-                        <TextFormat type="date" value={justification.endDate} format={APP_LOCAL_DATE_FORMAT} />
-                      ) : null}
-                    </Button>
-                  </td>
-                  <td>{(justification.detailses ?? []).map(d => d.classSection?.subjectName).join(', ')}</td>
-                  <td>{justification.justificationType?.name}</td>
-                  <td>
-                    {justification.onTime === undefined ? null : (
-                      <Badge bg={justification.onTime ? 'success' : 'danger'}>
-                        {justification.onTime ? 'En tiempo' : 'Fuera de tiempo'}
-                      </Badge>
-                    )}
-                  </td>
-                  <td>
-                    {(justification.detailses ?? []).map(d => (
-                      <Badge key={d.id} bg={stateVariant[d.stateJustification ?? ''] ?? 'secondary'} className="me-1">
-                        {d.classSection?.subjectName}: {d.stateJustification}
-                      </Badge>
-                    ))}
-                  </td>
-                  <td className="text-end">
-                    <Button
-                      as={Link as any}
-                      to={`/justification/${justification.id}`}
-                      variant="info"
-                      size="sm"
-                      data-cy="entityDetailsButton"
-                    >
-                      <FontAwesomeIcon icon="eye" />{' '}
-                      <span className="d-none d-md-inline">
-                        <Translate contentKey="entity.action.view">View</Translate>
-                      </span>
-                    </Button>
-                  </td>
+      <PageHeader
+        section="JUSTIFICACIONES"
+        title="Mis justificaciones"
+        description="Consulta el estado de tus justificaciones de inasistencia. Cada materia afectada se decide por separado."
+        headingId="justification-heading"
+        headingDataCy="JustificationHeading"
+        createTo="/justification/new"
+        createLabel="Justificar fallas"
+        createDataCy="entityCreateButton"
+      />
+
+      <EntityCard>
+        <div className="table-responsive">
+          {justificationList?.length > 0 ? (
+            <Table className="custom-table" hover responsive>
+              <thead>
+                <tr>
+                  <th className="hand" onClick={sort('startDate')}>
+                    PERÍODO <FontAwesomeIcon icon={getSortIconByFieldName('startDate')} />
+                  </th>
+                  <th>MATERIAS AFECTADAS</th>
+                  <th>TIPO</th>
+                  <th>PLAZO</th>
+                  <th>ESTADO DE LAS PARTES</th>
+                  <th className="text-end">ACCIONES</th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          !loading && (
-            <div className="alert alert-success">
-              Aún no has presentado justificaciones. Si tienes fallas registradas, puedes justificarlas con el botón "Justificar fallas".
-            </div>
-          )
-        )}
-      </div>
-      {totalItems ? (
-        <div className={justificationList && justificationList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
-              activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
-              totalItems={totalItems}
-            />
-          </div>
+              </thead>
+              <tbody>
+                {justificationList.map(justification => (
+                  <tr key={`entity-${justification.id}`} data-cy="entityTable">
+                    <td className="tabular-nums fw-bold">
+                      <Link to={`/justification/${justification.id}`}>
+                        {justification.startDate ? (
+                          <TextFormat type="date" value={justification.startDate} format={APP_LOCAL_DATE_FORMAT} />
+                        ) : null}
+                        {' – '}
+                        {justification.endDate ? (
+                          <TextFormat type="date" value={justification.endDate} format={APP_LOCAL_DATE_FORMAT} />
+                        ) : null}
+                      </Link>
+                    </td>
+                    <td>{(justification.detailses ?? []).map(d => d.classSection?.subjectName).join(', ')}</td>
+                    <td>{justification.justificationType?.name}</td>
+                    <td>
+                      {justification.onTime === undefined ? null : (
+                        <StatusBadge
+                          variant={justification.onTime ? 'active' : 'danger'}
+                          label={justification.onTime ? 'En tiempo' : 'Fuera de tiempo'}
+                        />
+                      )}
+                    </td>
+                    <td>
+                      <div className="d-flex flex-wrap gap-1">
+                        {(justification.detailses ?? []).map(d => (
+                          <StatusBadge
+                            key={d.id}
+                            variant={getPartBadgeVariant(d.stateJustification)}
+                            label={`${d.classSection?.subjectName ?? 'Materia'}: ${d.stateJustification}`}
+                          />
+                        ))}
+                      </div>
+                    </td>
+                    <td className="text-end">
+                      <ActionIconGroup>
+                        <ActionLink
+                          to={`/justification/${justification.id}`}
+                          icon="eye"
+                          title="Ver detalle"
+                          data-cy="entityDetailsButton"
+                        />
+                      </ActionIconGroup>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          ) : (
+            !loading && (
+              <EmptyState
+                message="Aún no has presentado justificaciones"
+                description='Si tienes fallas registradas, puedes justificarlas con el botón "Justificar fallas".'
+              />
+            )
+          )}
         </div>
-      ) : (
-        ''
-      )}
+
+        <EntityPagination
+          activePage={paginationState.activePage}
+          totalItems={totalItems}
+          itemsPerPage={paginationState.itemsPerPage}
+          onSelect={handlePagination}
+          visible={Boolean(justificationList && justificationList.length > 0)}
+        />
+      </EntityCard>
     </div>
   );
 };

@@ -4,6 +4,7 @@ export interface IRecentGrade {
   id?: string;
   code?: string;
   programName?: string;
+  jornada?: string;
   instructorName?: string;
   state?: keyof typeof StateGrade;
 }

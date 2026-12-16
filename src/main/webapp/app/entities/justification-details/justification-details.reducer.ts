@@ -8,6 +8,7 @@ import { cleanEntity } from 'app/shared/util/entity-utils';
 export interface IPendingQueryParams extends IQueryParams {
   stateJustification?: string;
   classSectionId?: string;
+  gradeId?: string;
   createdFrom?: string;
   createdTo?: string;
 }
@@ -30,7 +31,7 @@ const apiUrl = 'api/justification-details';
 // partes PENDIENTE, más reciente primero.
 export const getPending = createAsyncThunk(
   'justificationDetails/fetch_pending',
-  async ({ page, size, sort, stateJustification, classSectionId, createdFrom, createdTo }: IPendingQueryParams) => {
+  async ({ page, size, sort, stateJustification, classSectionId, gradeId, createdFrom, createdTo }: IPendingQueryParams) => {
     const params = new URLSearchParams();
     if (page !== undefined) {
       params.set('page', `${page}`);
@@ -46,6 +47,9 @@ export const getPending = createAsyncThunk(
     }
     if (classSectionId) {
       params.set('classSectionId', classSectionId);
+    }
+    if (gradeId) {
+      params.set('gradeId', gradeId);
     }
     if (createdFrom) {
       params.set('createdFrom', createdFrom);
