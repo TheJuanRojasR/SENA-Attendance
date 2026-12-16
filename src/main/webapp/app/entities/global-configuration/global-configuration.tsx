@@ -1,12 +1,13 @@
 import './global-configuration.scss';
 
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Col, Form, Row } from 'react-bootstrap';
+import { Button, Col, Form } from 'react-bootstrap';
 import { type FieldError, useForm } from 'react-hook-form';
 import { Translate, ValidatedInput } from 'react-jhipster';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { EntityCard, PageHeader } from 'app/shared/components';
 
 import { getConfigurations, partialUpdateEntity } from './global-configuration.reducer';
 
@@ -38,6 +39,7 @@ export const GlobalConfiguration = () => {
   useEffect(() => {
     if (updateSuccess) {
       toast.success('Configuración actualizada correctamente');
+      setIsEditing(false);
     }
   }, [updateSuccess]);
 
@@ -45,7 +47,12 @@ export const GlobalConfiguration = () => {
     dispatch(partialUpdateEntity(values));
   };
   const handleEditClick = () => setIsEditing(true);
-  const handleCancelClick = () => setIsEditing(false);
+  const handleCancelClick = () => {
+    if (entity) {
+      resetForm(entity);
+    }
+    setIsEditing(false);
+  };
 
   const dayRangeValidation = (label: string) => ({
     required: { value: true, message: `${label} es obligatorio` },
@@ -64,22 +71,26 @@ export const GlobalConfiguration = () => {
 
   return (
     <div>
-      <Row>
-        <h2 id="global-configuration-heading" data-cy="GlobalConfigurationHeading">
-          <Translate contentKey="senaAttendanceApp.globalConfiguration.home.title">Global Configurations</Translate>
-        </h2>
-        <p>Gestiona los parámetros y umbrales operativos del sistema de control de asistencia institucional.</p>
-      </Row>
-      <Card className="top-border-card">
+      <PageHeader
+        section="CONFIGURACIÓN"
+        headingId="global-configuration-heading"
+        headingDataCy="GlobalConfigurationHeading"
+        title={<Translate contentKey="senaAttendanceApp.globalConfiguration.home.title">Global Configurations</Translate>}
+        description="Gestiona los parámetros y umbrales operativos del sistema de control de asistencia institucional."
+      />
+
+      <EntityCard className="top-border-card">
         <Form className="d-flex flex-column" onSubmit={handleSubmit(handleValidSubmit)}>
           <Col md="12">
             <h6 className="formTitles">Tiempos y Plazos de Justificación</h6>
-            <p>Defina la vigencia legal y los tiempos hábiles para la radicacion y respuesta institucional.</p>
+            <p className="text-muted mb-0">Defina la vigencia legal y los tiempos hábiles para la radicación y respuesta institucional.</p>
           </Col>
           <Col md="12" className="formbody">
             <div>
-              <p>Dias para Justificar</p>
-              <span> Días que tiene el aprendiz para presentar una justificación tras una inasistencia </span>
+              <p className="fw-semibold mb-1">Días para Justificar</p>
+              <span className="text-muted small d-block mb-2">
+                Días que tiene el aprendiz para presentar una justificación tras una inasistencia
+              </span>
               <ValidatedInput
                 name="studentJustificationDays"
                 type="text"
@@ -92,8 +103,10 @@ export const GlobalConfiguration = () => {
               />
             </div>
             <div>
-              <p> Dias de Respuesta del Instructor </p>
-              <span> Plazo máximo para que el instructor revise y valide o rechace la justificación </span>
+              <p className="fw-semibold mb-1">Días de Respuesta del Instructor</p>
+              <span className="text-muted small d-block mb-2">
+                Plazo máximo para que el instructor revise y valide o rechace la justificación
+              </span>
               <ValidatedInput
                 name="instructorResponseDays"
                 type="text"
@@ -106,14 +119,17 @@ export const GlobalConfiguration = () => {
               />
             </div>
           </Col>
+
           <Col md="12">
-            <h6 className="formTitles"> Umbrales y Alestras de Inasistencias</h6>
-            <p>Cantidad de inasistencias continuas que disparan reporte preventivo y alerta</p>
+            <h6 className="formTitles">Umbrales y Alertas de Inasistencias</h6>
+            <p className="text-muted mb-0">Cantidad de inasistencias continuas que disparan reporte preventivo y alerta.</p>
           </Col>
           <Col md="12" className="formbody">
             <div>
-              <h6>Umbral de fallas consecutivas</h6>
-              <span> Cantidad de insasistencias continuas que disparan reporte preventivo y alerta</span>
+              <h6 className="fw-semibold mb-1">Umbral de fallas consecutivas</h6>
+              <span className="text-muted small d-block mb-2">
+                Cantidad de inasistencias continuas que disparan reporte preventivo y alerta
+              </span>
               <ValidatedInput
                 name="consecutiveAbsenceAlertThreshold"
                 type="text"
@@ -126,8 +142,10 @@ export const GlobalConfiguration = () => {
               />
             </div>
             <div>
-              <h6>Umbral de fallas acumuladas</h6>
-              <span> Número máximo de fallas acumuladas en el trimestre que alertan comité o condicionalidad </span>
+              <h6 className="fw-semibold mb-1">Umbral de fallas acumuladas</h6>
+              <span className="text-muted small d-block mb-2">
+                Número máximo de fallas acumuladas en el trimestre que alertan comité o condicionalidad
+              </span>
               <ValidatedInput
                 name="accumulatedAbsenceAlertThreshold"
                 type="text"
@@ -140,27 +158,31 @@ export const GlobalConfiguration = () => {
               />
             </div>
           </Col>
-          <div>
+
+          <div className="d-flex gap-2 mt-2">
             {isEditing ? (
-              <div className="d-flex">
-                <Button variant="primary" type="submit" disabled={updating} data-cy="submit">
-                  {' '}
-                  Guardar{' '}
+              <>
+                <Button className="btn-sena-primary" type="submit" disabled={updating} data-cy="submit">
+                  Guardar
                 </Button>
-                <Button variant="primary" type="button" onClick={handleCancelClick} data-cy="edit">
-                  {' '}
-                  Cancelar{' '}
+                <Button
+                  variant="outline-secondary"
+                  className="btn-sena-secondary"
+                  type="button"
+                  onClick={handleCancelClick}
+                  data-cy="cancel"
+                >
+                  Cancelar
                 </Button>
-              </div>
+              </>
             ) : (
-              <Button variant="primary" type="button" onClick={handleEditClick} data-cy="edit">
-                {' '}
-                Editar{' '}
+              <Button className="btn-sena-primary" type="button" onClick={handleEditClick} data-cy="edit">
+                Editar
               </Button>
             )}
           </div>
         </Form>
-      </Card>
+      </EntityCard>
     </div>
   );
 };

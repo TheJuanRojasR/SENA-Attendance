@@ -826,3 +826,49 @@ http://stackoverflow.com/questions/23436430/bootstrap-3-input-group-100-width */
     }
   }
 }
+
+/* ==========================================================================
+   FORMULARIOS, MARCA Y PULIDO VISUAL (F6)
+   ========================================================================== */
+
+.btn-sena-secondary {
+  border-radius: var(--sena-radius-md);
+  padding: 0.55rem 1.15rem;
+  font-weight: 600;
+}
+
+.form-section-heading {
+  color: var(--sena-ink);
+  font-weight: 700;
+  margin-bottom: 0;
+}
+
+.form-section-icon {
+  color: var(--sena-primary);
+}
+
+.form-helper-note {
+  margin-top: -0.75rem;
+  margin-bottom: 1.5rem;
+  display: block;
+}
+
+.dashboard-title {
+  color: var(--sena-ink);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.dashboard-subtitle {
+  color: var(--sena-text-muted);
+  max-width: 850px;
+  margin-bottom: 0;
+}
+
+.brand-title-tight {
+  line-height: 1.2;
+}
+
+.brand-role-subtitle {
+  font-size: 0.8rem;
+}

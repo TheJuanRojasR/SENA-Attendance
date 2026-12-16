@@ -1,18 +1,47 @@
-import React, { useEffect, useState } from 'react';
-import { Badge, Button, Col, Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, Translate, getPaginationState, ValidatedInput } from 'react-jhipster';
-import { Link, useLocation, useNavigate } from 'react-router';
 import './user-management.scss';
 
-import { faEnvelope, faPencilAlt, faPlus, faSearch } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import React, { useEffect, useState } from 'react';
+import { Form, Table } from 'react-bootstrap';
+import { Translate, getPaginationState } from 'react-jhipster';
+import { useLocation, useNavigate } from 'react-router';
+
+import { faEnvelope } from '@fortawesome/free-solid-svg-icons';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import {
+  ActionButton,
+  ActionIconGroup,
+  ActionLink,
+  EmptyState,
+  EntityCard,
+  EntityPagination,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+  type StatusBadgeVariant,
+} from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
 import { getUsersAsAdmin, resendCredentials, setUserActivated } from './user-management.reducer';
-import LinkButton from 'app/shared/components/link-button';
+
+const ROLE_LABELS: Record<string, string> = {
+  ROLE_ADMIN: 'Administrador',
+  ROLE_INSTRUCTOR: 'Instructor',
+  ROLE_APPRENTICE: 'Aprendiz',
+};
+
+const getRoleLabel = (authority: string): string => ROLE_LABELS[authority] ?? authority;
+
+const getRoleVariant = (authority: string): StatusBadgeVariant => {
+  if (authority === 'ROLE_ADMIN') {
+    return 'info';
+  }
+  if (authority === 'ROLE_INSTRUCTOR') {
+    return 'active';
+  }
+  return 'inactive';
+};
 
 export const UserManagement = () => {
   const dispatch = useAppDispatch();
@@ -54,14 +83,14 @@ export const UserManagement = () => {
     getUsersFromProps();
   }, [pagination.activePage, pagination.order, pagination.sort, search, roleFilter]);
 
-  const handleSearchChange = event => {
-    setSearchInput(event.target.value);
-    setPagination({ ...pagination, activePage: 1 });
+  const handleSearchChange = (value: string) => {
+    setSearchInput(value);
+    setPagination(prev => ({ ...prev, activePage: 1 }));
   };
 
-  const handleRoleFilterChange = event => {
+  const handleRoleFilterChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     setRoleFilter(event.target.value);
-    setPagination({ ...pagination, activePage: 1 });
+    setPagination(prev => ({ ...prev, activePage: 1 }));
   };
 
   useEffect(() => {
@@ -70,27 +99,27 @@ export const UserManagement = () => {
     const sortParam = params.get(SORT);
     if (page && sortParam) {
       const sortSplit = sortParam.split(',');
-      setPagination({
-        ...pagination,
+      setPagination(prev => ({
+        ...prev,
         activePage: +page,
         sort: sortSplit[0],
         order: sortSplit[1],
-      });
+      }));
     }
   }, [pageLocation.search]);
 
-  const sort = p => () =>
-    setPagination({
-      ...pagination,
-      order: pagination.order === ASC ? DESC : ASC,
+  const sort = (p: string) => () =>
+    setPagination(prev => ({
+      ...prev,
+      order: prev.order === ASC ? DESC : ASC,
       sort: p,
-    });
+    }));
 
-  const handlePagination = currentPage =>
-    setPagination({
-      ...pagination,
+  const handlePagination = (currentPage: number) =>
+    setPagination(prev => ({
+      ...prev,
       activePage: currentPage,
-    });
+    }));
 
   const toggleActive = user => () => {
     dispatch(setUserActivated({ documentNumber: user.documentNumber, activated: !user.activated }));
@@ -103,133 +132,121 @@ export const UserManagement = () => {
   const users = useAppSelector(state => state.userManagement.users);
   const authorities = useAppSelector(state => state.userManagement.authorities);
   const totalItems = useAppSelector(state => state.userManagement.totalItems);
-  {
-    /*
-    const getSortIconByFieldName = (fieldName: string) => {
-      const sortFieldName = pagination.sort;
-      const {order} = pagination;
-      if (sortFieldName !== fieldName) {
-        return faSort;
-      }
-      return order === ASC ? faSortUp : faSortDown;
-    };
-  */
-  }
+  const loading = useAppSelector(state => state.userManagement.loading);
 
   return (
     <div>
-      <h2 id="user-management-page-heading" data-cy="UserManagementHeading">
-        <Translate contentKey="userManagement.home.title">User Management</Translate>
-      </h2>
-      <p>
-        Administra el acceso y roles de los usuarios del sistema. Crea, edita o desactiva cuentas según los requerimientos institucionales.
-      </p>
-      <Col className="d-flex justify-content-between align-items-center" md="12">
-        <div className="d-flex align-items-center entitiesSearchBar">
-          <div className="d-flex align-items-center w-50">
-            <FontAwesomeIcon icon={faSearch}></FontAwesomeIcon>
-            <ValidatedInput
-              name="search"
-              placeholder="Buscar por nombre, email o documento..."
-              value={searchInput}
-              onChange={handleSearchChange}
-            />
-          </div>
-          <ValidatedInput type="select" name="role" className="w-25" value={roleFilter} onChange={handleRoleFilterChange}>
+      <PageHeader
+        section="ADMINISTRACIÓN"
+        headingId="user-management-page-heading"
+        headingDataCy="UserManagementHeading"
+        title={<Translate contentKey="userManagement.home.title">User Management</Translate>}
+        description="Administra el acceso y roles de los usuarios del sistema. Crea, edita o desactiva cuentas según los requerimientos institucionales."
+        createTo="new"
+        createLabel={<Translate contentKey="userManagement.home.createLabel">Create a new user</Translate>}
+        createDataCy="entityCreateButton"
+      />
+
+      <EntityCard>
+        <FilterToolbar
+          searchValue={searchInput}
+          onSearchChange={handleSearchChange}
+          searchPlaceholder="Buscar por nombre, email o documento..."
+          searchAriaLabel="Buscar usuarios"
+        >
+          <span className="filter-toolbar-label">Rol</span>
+          <Form.Select
+            name="role"
+            className="filter-toolbar-select"
+            aria-label="Filtrar por rol"
+            value={roleFilter}
+            onChange={handleRoleFilterChange}
+          >
             <option value="">Todos los roles</option>
             {authorities.map(rol => (
               <option value={rol} key={rol}>
-                {rol}
+                {getRoleLabel(rol)}
               </option>
             ))}
-          </ValidatedInput>
-        </div>
-        <LinkButton to="new" data-cy="entityCreateButton">
-          <FontAwesomeIcon icon={faPlus} /> <Translate contentKey="userManagement.home.createLabel">Create a new user</Translate>
-        </LinkButton>
-      </Col>
-      <Table responsive striped>
-        <thead>
-          <tr>
-            <th className="hand" onClick={sort('id')}>
-              Nombre
-            </th>
-            <th className="hand" onClick={sort('id')}>
-              Documento
-            </th>
-            <th className="hand" onClick={sort('email')}>
-              Email
-            </th>
-            <th>Rol</th>
-            <th>Estado</th>
-            <th id="modified-date-sort" className="hand">
-              Acciones
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((user, i) => (
-            <tr id={user.login} key={`user-${i}`} data-cy="entityTable">
-              <td>{user.fullName}</td>
-              <td>{user.documentNumber}</td>
-              <td>{user.email}</td>
-              <td>
-                {user.authorities?.map((authority, j) => (
-                  <div key={`user-auth-${i}-${j}`}>
-                    <Badge bg="info">{authority}</Badge>
-                  </div>
+          </Form.Select>
+        </FilterToolbar>
+
+        {users?.length > 0 ? (
+          <>
+            <Table responsive className="custom-table">
+              <thead>
+                <tr>
+                  <th className="hand" onClick={sort('id')}>
+                    NOMBRE
+                  </th>
+                  <th className="hand" onClick={sort('documentNumber')}>
+                    DOCUMENTO
+                  </th>
+                  <th className="hand" onClick={sort('email')}>
+                    EMAIL
+                  </th>
+                  <th>ROL</th>
+                  <th>ESTADO</th>
+                  <th id="modified-date-sort" className="text-end">
+                    ACCIONES
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user, i) => (
+                  <tr id={user.login} key={`user-${user.id ?? i}`} data-cy="entityTable">
+                    <td className="fw-semibold">{user.fullName || user.login}</td>
+                    <td className="tabular-nums">{user.documentNumber || '—'}</td>
+                    <td>{user.email || '—'}</td>
+                    <td>
+                      <div className="d-flex flex-wrap gap-1">
+                        {user.authorities?.map((authority, j) => (
+                          <StatusBadge key={`user-auth-${i}-${j}`} variant={getRoleVariant(authority)} label={getRoleLabel(authority)} />
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      <StatusBadge
+                        variant={user.activated ? 'active' : 'inactive'}
+                        label={
+                          <Translate contentKey={user.activated ? 'userManagement.activated' : 'userManagement.deactivated'}>
+                            {user.activated ? 'Activated' : 'Deactivated'}
+                          </Translate>
+                        }
+                      />
+                    </td>
+                    <td className="text-end">
+                      <ActionIconGroup>
+                        <ActionLink to={`${user.login}/edit`} icon="pencil-alt" title="Editar usuario" data-cy="entityEditButton" />
+                        <ActionButton
+                          icon="power-off"
+                          variant="power"
+                          onClick={toggleActive(user)}
+                          title={user.activated ? 'Desactivar usuario' : 'Activar usuario'}
+                        />
+                        <ActionButton icon={faEnvelope} onClick={handleResendCredentials(user)} title="Reenviar credenciales" />
+                      </ActionIconGroup>
+                    </td>
+                  </tr>
                 ))}
-              </td>
-              <td>
-                {user.activated ? (
-                  <Button variant="success" onClick={toggleActive(user)}>
-                    <Translate contentKey="userManagement.activated">Activated</Translate>
-                  </Button>
-                ) : (
-                  <Button variant="danger" onClick={toggleActive(user)}>
-                    <Translate contentKey="userManagement.deactivated">Deactivated</Translate>
-                  </Button>
-                )}
-              </td>
-              <td className="text-end">
-                <div className="btn-group flex-btn-group-container">
-                  {/* <Button as={Link as any} to={user.login} variant="info" size="sm" data-cy="entityDetailsButton">
-                    <FontAwesomeIcon icon={faEye}/>{' '}
-                    <span className="d-none d-md-inline">
-                      <Translate contentKey="entity.action.view">View</Translate>
-                    </span>
-                  </Button>*/}
-                  <Button as={Link as any} to={`${user.login}/edit`} variant="primary" size="sm" data-cy="entityEditButton">
-                    <FontAwesomeIcon icon={faPencilAlt} />{' '}
-                    <span className="d-none d-md-inline">
-                      <Translate contentKey="entity.action.edit">Edit</Translate>
-                    </span>
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={handleResendCredentials(user)} title="Reenviar credenciales">
-                    <FontAwesomeIcon icon={faEnvelope} /> <span className="d-none d-md-inline">Reenviar credenciales</span>
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-      {totalItems && (
-        <div className={users?.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={pagination.activePage} total={totalItems} itemsPerPage={pagination.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
+              </tbody>
+            </Table>
+            <EntityPagination
               activePage={pagination.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={pagination.itemsPerPage}
               totalItems={totalItems}
+              itemsPerPage={pagination.itemsPerPage}
+              onSelect={handlePagination}
+              visible={totalItems > 0 && users.length > 0}
             />
-          </div>
-        </div>
-      )}
+          </>
+        ) : !loading ? (
+          <EmptyState
+            icon="users"
+            message="No se encontraron usuarios"
+            description="Intenta ajustar los filtros de búsqueda o crea un nuevo usuario."
+          />
+        ) : null}
+      </EntityCard>
     </div>
   );
 };

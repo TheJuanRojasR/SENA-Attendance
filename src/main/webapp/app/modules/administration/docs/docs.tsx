@@ -10,7 +10,7 @@ const DocsPage = () => (
       height="800"
       title="Swagger UI"
       seamless
-      style={{ border: 'none' }}
+      className="border-0"
       data-cy="swagger-frame"
     />
   </div>

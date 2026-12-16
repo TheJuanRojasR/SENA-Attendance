@@ -48,20 +48,20 @@ const LoginModal = (props: ILoginModalProps) => {
     <Modal show={props.showModal} onHide={handleClose} backdrop="static" id="login-page" autoFocus={false}>
       <Form onSubmit={handleLoginSubmit}>
         <ModalHeader id="login-title" data-cy="loginTitle" closeButton>
-          <span style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>
+          <span className="fs-4 fw-bold dashboard-title">
             <Translate contentKey="login.title">Sign in</Translate>
           </span>
         </ModalHeader>
         <ModalBody>
           <Row>
             <Col md="12">
-              {loginError && (
+              {loginError ? (
                 <Alert variant="danger" data-cy="loginError">
                   <Translate contentKey={loginErrorKey}>
                     <strong>Failed to sign in!</strong> Please check your credentials and try again.
                   </Translate>
                 </Alert>
-              )}
+              ) : null}
             </Col>
             <Col md="12">
               <ValidatedField
@@ -71,13 +71,13 @@ const LoginModal = (props: ILoginModalProps) => {
                 required
                 autoFocus
                 data-cy="documentTypeId"
-                validate={{ required: 'Selecciona un tipo de documento!' }}
+                validate={{ required: 'Selecciona un tipo de documento' }}
                 register={register}
                 error={errors.documentTypeId as FieldError}
                 isTouched={touchedFields.documentTypeId}
               >
                 <option value="" key="0">
-                  Selecciona una opcion
+                  Selecciona una opción
                 </option>
                 {documentTypes
                   ? documentTypes.map(otherEntity => (
@@ -93,7 +93,7 @@ const LoginModal = (props: ILoginModalProps) => {
                 placeholder={translate('global.form.documentNumber.placeholder')}
                 required
                 data-cy="documentNumber"
-                validate={{ required: 'El numero de documento no puede estar vacio!' }}
+                validate={{ required: 'El número de documento no puede estar vacío' }}
                 register={register}
                 error={errors.documentNumber as FieldError}
                 isTouched={touchedFields.documentNumber}
@@ -105,7 +105,7 @@ const LoginModal = (props: ILoginModalProps) => {
                 placeholder={translate('login.form.password.placeholder')}
                 required
                 data-cy="password"
-                validate={{ required: 'La contraseña no puede estar vacia!' }}
+                validate={{ required: 'La contraseña no puede estar vacía' }}
                 register={register}
                 error={errors.password as FieldError}
                 isTouched={touchedFields.password}
@@ -120,12 +120,12 @@ const LoginModal = (props: ILoginModalProps) => {
               />
             </Col>
           </Row>
-          <div className="mt-1 text-center" style={{ color: '#6c757d', fontSize: '0.85rem' }}>
+          <div className="mt-1 text-center text-muted small">
             <Link to="/account/reset/request" data-cy="forgetYourPasswordSelector" className="text-primary">
               <Translate contentKey="login.password.forgot" />
             </Link>
           </div>
-          <div className="mt-2 text-center" style={{ color: '#6c757d', fontSize: '0.85rem' }}>
+          <div className="mt-2 text-center text-muted small">
             <Translate contentKey="global.messages.info.register.noaccount" />{' '}
             <Link to="/account/register" className="text-primary">
               <Translate contentKey="global.messages.info.register.link" />
@@ -133,10 +133,10 @@ const LoginModal = (props: ILoginModalProps) => {
           </div>
         </ModalBody>
         <ModalFooter>
-          <Button variant="secondary" onClick={handleClose} tabIndex={1}>
+          <Button variant="outline-secondary" className="btn-sena-secondary" onClick={handleClose} tabIndex={1}>
             <Translate contentKey="entity.action.cancel">Cancel</Translate>
           </Button>{' '}
-          <Button variant="primary" type="submit" data-cy="submit">
+          <Button className="btn-sena-primary" type="submit" data-cy="submit">
             <Translate contentKey="login.form.button">Sign in</Translate>
           </Button>
         </ModalFooter>

@@ -38,15 +38,11 @@ export const Brand = (props: IBrandProps) => (
   <NavbarBrand as={Link as any} to={props.isAuthenticated ? '/dashboard' : '/'} className="brand-logo d-flex align-items-center">
     <BrandIcon />
     <div className="d-flex flex-column ms-2">
-      <span className="brand-title mb-0" style={{ lineHeight: '1.2' }}>
+      <span className="brand-title brand-title-tight mb-0">
         <span className="logo-sena">SENA </span>
         <span className="logo-attendance">Attendance</span>
       </span>
-      {props.roleName && (
-        <span className="text-muted" style={{ fontSize: '0.80rem' }}>
-          {props.roleName}
-        </span>
-      )}
+      {props.roleName && <span className="text-muted brand-role-subtitle">{props.roleName}</span>}
     </div>
   </NavbarBrand>
 );

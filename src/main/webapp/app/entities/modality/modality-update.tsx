@@ -84,9 +84,7 @@ export const ModalityUpdate = () => {
           <p>Loading...</p>
         ) : (
           <ValidatedForm defaultValues={defaultValues()} onSubmit={saveEntity}>
-            <h5 className="mb-4 pb-2 border-bottom fw-bold" style={{ color: '#00324d' }}>
-              Información de la Modalidad
-            </h5>
+            <h5 className="form-section-heading mb-4 pb-2 border-bottom">Información de la Modalidad</h5>
 
             <ValidatedField
               label="Nombre de la Modalidad *"
@@ -100,7 +98,7 @@ export const ModalityUpdate = () => {
                 maxLength: { value: 50, message: translate('entity.validation.maxlength', { max: 50 }) },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
+            <small className="form-text text-muted form-helper-note">
               Ingrese el nombre identificador oficial para la modalidad formativa institucional.
             </small>
 
@@ -116,20 +114,11 @@ export const ModalityUpdate = () => {
                 to="/modality"
                 replace
                 variant="outline-secondary"
-                className="fw-bold"
-                style={{ borderRadius: '8px', padding: '10px 20px', borderColor: '#d3d3d3', color: '#4a4a4a' }}
+                className="btn-sena-secondary"
               >
                 Cancelar
               </Button>
-              <Button
-                variant="success"
-                id="save-entity"
-                data-cy="entityCreateSaveButton"
-                type="submit"
-                disabled={updating}
-                className="fw-bold"
-                style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-              >
+              <Button id="save-entity" data-cy="entityCreateSaveButton" type="submit" disabled={updating} className="btn-sena-primary">
                 <FontAwesomeIcon icon="save" className="me-2" />
                 {isNew ? 'Crear Modalidad' : 'Guardar Cambios'}
               </Button>

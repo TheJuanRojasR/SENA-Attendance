@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, Translate, getPaginationState } from 'react-jhipster';
+import { Translate, getPaginationState } from 'react-jhipster';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { ActionIconGroup, ActionLink, EmptyState, EntityCard, EntityPagination, PageHeader } from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
@@ -92,156 +93,110 @@ export const UserProfile = () => {
 
   return (
     <div>
-      <h2 id="user-profile-heading" data-cy="UserProfileHeading">
-        <Translate contentKey="senaAttendanceApp.userProfile.home.title">User Profiles</Translate>
-        <div className="d-flex justify-content-end">
-          <Button className="me-2" variant="info" onClick={handleSyncList} disabled={loading}>
-            <FontAwesomeIcon icon="sync" spin={loading} />{' '}
+      <PageHeader
+        section="USUARIOS"
+        headingId="user-profile-heading"
+        headingDataCy="UserProfileHeading"
+        title={<Translate contentKey="senaAttendanceApp.userProfile.home.title">User Profiles</Translate>}
+        description="Consulta y administra los perfiles personales vinculados a las cuentas del sistema."
+        createTo="/user-profile/new"
+        createLabel={<Translate contentKey="senaAttendanceApp.userProfile.home.createLabel">Create new User Profile</Translate>}
+        createDataCy="entityCreateButton"
+        actions={
+          <Button variant="outline-secondary" className="btn-sena-secondary" onClick={handleSyncList} disabled={loading}>
+            <FontAwesomeIcon icon="sync" spin={loading} className="me-2" />
             <Translate contentKey="senaAttendanceApp.userProfile.home.refreshListLabel">Refresh List</Translate>
           </Button>
-          <Link to="/user-profile/new" className="btn btn-primary jh-create-entity" id="jh-create-entity" data-cy="entityCreateButton">
-            <FontAwesomeIcon icon="plus" />
-            &nbsp;
-            <Translate contentKey="senaAttendanceApp.userProfile.home.createLabel">Create new User Profile</Translate>
-          </Link>
-        </div>
-      </h2>
-      <div className="table-responsive">
+        }
+      />
+
+      <EntityCard>
         {userProfileList?.length > 0 ? (
-          <Table responsive>
-            <thead>
-              <tr>
-                <th className="hand" onClick={sort('id')}>
-                  <Translate contentKey="senaAttendanceApp.userProfile.id">ID</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('id')} />
-                </th>
-                <th className="hand" onClick={sort('firstName')}>
-                  <Translate contentKey="senaAttendanceApp.userProfile.firstName">First Name</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('firstName')} />
-                </th>
-                <th className="hand" onClick={sort('middleName')}>
-                  <Translate contentKey="senaAttendanceApp.userProfile.middleName">Middle Name</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('middleName')} />
-                </th>
-                <th className="hand" onClick={sort('firstLastName')}>
-                  <Translate contentKey="senaAttendanceApp.userProfile.firstLastName">First Last Name</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('firstLastName')} />
-                </th>
-                <th className="hand" onClick={sort('secondLastName')}>
-                  <Translate contentKey="senaAttendanceApp.userProfile.secondLastName">Second Last Name</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('secondLastName')} />
-                </th>
-                <th className="hand" onClick={sort('documentNumber')}>
-                  <Translate contentKey="senaAttendanceApp.userProfile.documentNumber">Document Number</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('documentNumber')} />
-                </th>
-                <th className="hand" onClick={sort('phoneNumber')}>
-                  <Translate contentKey="senaAttendanceApp.userProfile.phoneNumber">Phone Number</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('phoneNumber')} />
-                </th>
-                <th>
-                  <Translate contentKey="senaAttendanceApp.userProfile.user">User</Translate> <FontAwesomeIcon icon="sort" />
-                </th>
-                <th>
-                  <Translate contentKey="senaAttendanceApp.userProfile.documentType">Document Type</Translate>{' '}
-                  <FontAwesomeIcon icon="sort" />
-                </th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {userProfileList.map(userProfile => (
-                <tr key={`entity-${userProfile.id}`} data-cy="entityTable">
-                  <td>
-                    <Button as={Link as any} to={`/user-profile/${userProfile.id}`} variant="link" size="sm">
-                      {userProfile.id}
-                    </Button>
-                  </td>
-                  <td>{userProfile.firstName}</td>
-                  <td>{userProfile.middleName}</td>
-                  <td>{userProfile.firstLastName}</td>
-                  <td>{userProfile.secondLastName}</td>
-                  <td>{userProfile.documentNumber}</td>
-                  <td>{userProfile.phoneNumber}</td>
-                  <td>{userProfile.user ? userProfile.user.login : ''}</td>
-                  <td>
-                    {userProfile.documentType ? (
-                      <Link to={`/document-type/${userProfile.documentType.id}`}>{userProfile.documentType.name}</Link>
-                    ) : (
-                      ''
-                    )}
-                  </td>
-                  <td className="text-end">
-                    <div className="btn-group flex-btn-group-container">
-                      <Button
-                        as={Link as any}
-                        to={`/user-profile/${userProfile.id}`}
-                        variant="info"
-                        size="sm"
-                        data-cy="entityDetailsButton"
-                      >
-                        <FontAwesomeIcon icon="eye" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.view">View</Translate>
-                        </span>
-                      </Button>
-                      <Button
-                        as={Link as any}
-                        to={`/user-profile/${userProfile.id}/edit?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`}
-                        variant="primary"
-                        size="sm"
-                        data-cy="entityEditButton"
-                      >
-                        <FontAwesomeIcon icon="pencil-alt" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.edit">Edit</Translate>
-                        </span>
-                      </Button>
-                      <Button
-                        onClick={() =>
-                          (globalThis.location.href = `/user-profile/${userProfile.id}/delete?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`)
-                        }
-                        variant="danger"
-                        size="sm"
-                        data-cy="entityDeleteButton"
-                      >
-                        <FontAwesomeIcon icon="trash" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.delete">Delete</Translate>
-                        </span>
-                      </Button>
-                    </div>
-                  </td>
+          <>
+            <Table responsive className="custom-table">
+              <thead>
+                <tr>
+                  <th className="hand" onClick={sort('firstName')}>
+                    NOMBRE COMPLETO <FontAwesomeIcon icon={getSortIconByFieldName('firstName')} />
+                  </th>
+                  <th>
+                    <Translate contentKey="senaAttendanceApp.userProfile.documentType">Document Type</Translate>
+                  </th>
+                  <th className="hand" onClick={sort('documentNumber')}>
+                    <Translate contentKey="senaAttendanceApp.userProfile.documentNumber">Document Number</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('documentNumber')} />
+                  </th>
+                  <th className="hand" onClick={sort('phoneNumber')}>
+                    <Translate contentKey="senaAttendanceApp.userProfile.phoneNumber">Phone Number</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('phoneNumber')} />
+                  </th>
+                  <th>
+                    <Translate contentKey="senaAttendanceApp.userProfile.user">User</Translate>
+                  </th>
+                  <th className="text-end">ACCIONES</th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          !loading && (
-            <div className="alert alert-success">
-              <Translate contentKey="senaAttendanceApp.userProfile.home.notFound">No User Profiles found</Translate>
-            </div>
-          )
-        )}
-      </div>
-      {totalItems ? (
-        <div className={userProfileList && userProfileList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
+              </thead>
+              <tbody>
+                {userProfileList.map(userProfile => {
+                  const fullName = [userProfile.firstName, userProfile.middleName, userProfile.firstLastName, userProfile.secondLastName]
+                    .filter(Boolean)
+                    .join(' ');
+                  const querySuffix = `?page=${paginationState.activePage}&sort=${paginationState.sort},${paginationState.order}`;
+
+                  return (
+                    <tr key={`entity-${userProfile.id}`} data-cy="entityTable">
+                      <td className="fw-semibold">{fullName || '—'}</td>
+                      <td>
+                        {userProfile.documentType ? (
+                          <Link to={`/document-type/${userProfile.documentType.id}`} className="badge-initials text-decoration-none">
+                            {userProfile.documentType.initials || userProfile.documentType.name}
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="tabular-nums">{userProfile.documentNumber || '—'}</td>
+                      <td className="tabular-nums">{userProfile.phoneNumber || '—'}</td>
+                      <td>{userProfile.user ? userProfile.user.login : '—'}</td>
+                      <td className="text-end">
+                        <ActionIconGroup>
+                          <ActionLink to={`/user-profile/${userProfile.id}`} icon="eye" title="Ver perfil" data-cy="entityDetailsButton" />
+                          <ActionLink
+                            to={`/user-profile/${userProfile.id}/edit${querySuffix}`}
+                            icon="pencil-alt"
+                            title="Editar perfil"
+                            data-cy="entityEditButton"
+                          />
+                          <ActionLink
+                            to={`/user-profile/${userProfile.id}/delete${querySuffix}`}
+                            icon="trash"
+                            variant="delete"
+                            title="Eliminar perfil"
+                            data-cy="entityDeleteButton"
+                          />
+                        </ActionIconGroup>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+            <EntityPagination
               activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
               totalItems={totalItems}
+              itemsPerPage={paginationState.itemsPerPage}
+              onSelect={handlePagination}
+              visible={userProfileList.length > 0}
             />
-          </div>
-        </div>
-      ) : (
-        ''
-      )}
+          </>
+        ) : !loading ? (
+          <EmptyState
+            icon="users"
+            message="No hay perfiles registrados"
+            description="Crea un perfil de usuario o ajusta los criterios de consulta."
+          />
+        ) : null}
+      </EntityCard>
     </div>
   );
 };

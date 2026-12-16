@@ -93,9 +93,7 @@ export const TimeSlotUpdate = () => {
           <p>Loading...</p>
         ) : (
           <ValidatedForm defaultValues={defaultValues()} onSubmit={saveEntity}>
-            <h5 className="mb-4 pb-2 border-bottom fw-bold" style={{ color: '#00324d' }}>
-              Información de la Jornada
-            </h5>
+            <h5 className="form-section-heading mb-4 pb-2 border-bottom">Información de la Jornada</h5>
 
             <ValidatedField
               label="Nombre de la Jornada *"
@@ -109,9 +107,7 @@ export const TimeSlotUpdate = () => {
                 maxLength: { value: 50, message: translate('entity.validation.maxlength', { max: 50 }) },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
-              Ingrese el nombre identificador para la jornada institucional.
-            </small>
+            <small className="form-text text-muted form-helper-note">Ingrese el nombre identificador para la jornada institucional.</small>
 
             <ValidatedField
               label="Hora Inicio *"
@@ -125,9 +121,7 @@ export const TimeSlotUpdate = () => {
                 required: { value: true, message: translate('entity.validation.required') },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
-              Hora de inicio de la jornada formativa.
-            </small>
+            <small className="form-text text-muted form-helper-note">Hora de inicio de la jornada formativa.</small>
             <ValidatedField
               label="Hora Fin *"
               id="time-slot-endTime"
@@ -140,9 +134,7 @@ export const TimeSlotUpdate = () => {
                 validate: v => v !== startTime || translate('error.timeSlotSameTime'),
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
-              Hora de finalización habitual.
-            </small>
+            <small className="form-text text-muted form-helper-note">Hora de finalización habitual.</small>
 
             {!isNew && (
               <ValidatedField label="Estado (Activo)" id="time-slot-isActive" name="isActive" data-cy="isActive" check type="checkbox" />
@@ -156,20 +148,11 @@ export const TimeSlotUpdate = () => {
                 to="/time-slot"
                 replace
                 variant="outline-secondary"
-                className="fw-bold"
-                style={{ borderRadius: '8px', padding: '10px 20px', borderColor: '#d3d3d3', color: '#4a4a4a' }}
+                className="btn-sena-secondary"
               >
                 Cancelar
               </Button>
-              <Button
-                variant="success"
-                id="save-entity"
-                data-cy="entityCreateSaveButton"
-                type="submit"
-                disabled={updating}
-                className="fw-bold"
-                style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-              >
+              <Button id="save-entity" data-cy="entityCreateSaveButton" type="submit" disabled={updating} className="btn-sena-primary">
                 <FontAwesomeIcon icon="save" className="me-2" />
                 {isNew ? 'Crear Jornada' : 'Guardar Cambios'}
               </Button>

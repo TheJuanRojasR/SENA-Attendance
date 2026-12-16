@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { EntityCard, PageHeader } from 'app/shared/components';
 import PasswordStrengthBar from 'app/shared/layout/password/password-strength-bar';
 import { getSession, logout } from 'app/shared/reducers/authentication';
 
@@ -53,66 +54,74 @@ export const PasswordPage = () => {
 
   return (
     <div>
-      <Row className="justify-content-center">
-        <Col md="8">
-          <h2 id="password-title">
-            <Translate contentKey="password.title" interpolate={{ username: account.login }}>
-              Password for {account.login}
-            </Translate>
-          </h2>
-          {isMandatoryChange && (
-            <Alert variant="warning">
-              Debes cambiar tu contraseña antes de continuar. Una vez la cambies, seguirás con tu sesión activa.
-            </Alert>
-          )}
-          <ValidatedForm id="password-form" onSubmit={handleValidSubmit}>
-            <ValidatedField
-              name="currentPassword"
-              label={translate('global.form.currentpassword.label')}
-              placeholder={translate('global.form.currentpassword.placeholder')}
-              type="password"
-              validate={{
-                required: { value: true, message: translate('global.messages.validate.newpassword.required') },
-              }}
-              data-cy="currentPassword"
-            />
-            <ValidatedField
-              name="newPassword"
-              label={translate('global.form.newpassword.label')}
-              placeholder={translate('global.form.newpassword.placeholder')}
-              type="password"
-              validate={{
-                required: { value: true, message: translate('global.messages.validate.newpassword.required') },
-                minLength: { value: 8, message: translate('global.messages.validate.newpassword.minlength') },
-                maxLength: { value: 20, message: translate('global.messages.validate.newpassword.maxlength') },
-                pattern: {
-                  value: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/,
-                  message: 'La contraseña debe incluir mayúscula, minúscula, número y carácter especial',
-                },
-              }}
-              onChange={updatePassword}
-              data-cy="newPassword"
-            />
-            <PasswordStrengthBar password={password} />
-            <ValidatedField
-              name="confirmPassword"
-              label={translate('global.form.confirmpassword.label')}
-              placeholder={translate('global.form.confirmpassword.placeholder')}
-              type="password"
-              validate={{
-                required: { value: true, message: translate('global.messages.validate.confirmpassword.required') },
-                minLength: { value: 8, message: translate('global.messages.validate.newpassword.minlength') },
-                maxLength: { value: 20, message: translate('global.messages.validate.newpassword.maxlength') },
-                validate: v => v === password || translate('global.messages.error.dontmatch'),
-              }}
-              data-cy="confirmPassword"
-            />
-            <Button variant="success" type="submit" data-cy="submit">
-              <Translate contentKey="password.form.button">Save</Translate>
-            </Button>
-          </ValidatedForm>
-        </Col>
-      </Row>
+      <PageHeader
+        section="MI CUENTA"
+        headingId="password-title"
+        title={
+          <Translate contentKey="password.title" interpolate={{ username: account.login }}>
+            Password for {account.login}
+          </Translate>
+        }
+        description="Actualiza tu contraseña de acceso institucional."
+      />
+
+      <EntityCard className="top-border-card">
+        <Row className="justify-content-center">
+          <Col md="8">
+            {isMandatoryChange ? (
+              <Alert variant="warning">
+                Debes cambiar tu contraseña antes de continuar. Una vez la cambies, seguirás con tu sesión activa.
+              </Alert>
+            ) : null}
+            <ValidatedForm id="password-form" onSubmit={handleValidSubmit}>
+              <ValidatedField
+                name="currentPassword"
+                label={translate('global.form.currentpassword.label')}
+                placeholder={translate('global.form.currentpassword.placeholder')}
+                type="password"
+                validate={{
+                  required: { value: true, message: translate('global.messages.validate.newpassword.required') },
+                }}
+                data-cy="currentPassword"
+              />
+              <ValidatedField
+                name="newPassword"
+                label={translate('global.form.newpassword.label')}
+                placeholder={translate('global.form.newpassword.placeholder')}
+                type="password"
+                validate={{
+                  required: { value: true, message: translate('global.messages.validate.newpassword.required') },
+                  minLength: { value: 8, message: translate('global.messages.validate.newpassword.minlength') },
+                  maxLength: { value: 20, message: translate('global.messages.validate.newpassword.maxlength') },
+                  pattern: {
+                    value: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/,
+                    message: 'La contraseña debe incluir mayúscula, minúscula, número y carácter especial',
+                  },
+                }}
+                onChange={updatePassword}
+                data-cy="newPassword"
+              />
+              <PasswordStrengthBar password={password} />
+              <ValidatedField
+                name="confirmPassword"
+                label={translate('global.form.confirmpassword.label')}
+                placeholder={translate('global.form.confirmpassword.placeholder')}
+                type="password"
+                validate={{
+                  required: { value: true, message: translate('global.messages.validate.confirmpassword.required') },
+                  minLength: { value: 8, message: translate('global.messages.validate.newpassword.minlength') },
+                  maxLength: { value: 20, message: translate('global.messages.validate.newpassword.maxlength') },
+                  validate: v => v === password || translate('global.messages.error.dontmatch'),
+                }}
+                data-cy="confirmPassword"
+              />
+              <Button className="btn-sena-primary mt-2" type="submit" data-cy="submit">
+                <Translate contentKey="password.form.button">Save</Translate>
+              </Button>
+            </ValidatedForm>
+          </Col>
+        </Row>
+      </EntityCard>
     </div>
   );
 };

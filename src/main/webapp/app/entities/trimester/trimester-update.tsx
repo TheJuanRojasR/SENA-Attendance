@@ -73,9 +73,7 @@ export const TrimesterUpdate = () => {
         <div>
           <div className="breadcrumb-text">
             INICIO <span className="separator">/</span> TRIMESTRES ACADÉMICOS <span className="separator">/</span>{' '}
-            <span className="current" style={{ color: '#6bc120', fontWeight: 'bold' }}>
-              {isNew ? 'CREAR NUEVO' : 'EDITAR'}
-            </span>
+            <span className="current">{isNew ? 'CREAR NUEVO' : 'EDITAR'}</span>
           </div>
           <h2 id="trimester-heading" data-cy="TrimesterCreateUpdateHeading" className="page-title">
             {isNew ? 'Crear Nuevo Trimestre' : 'Editar Trimestre'}
@@ -94,13 +92,11 @@ export const TrimesterUpdate = () => {
         ) : (
           <ValidatedForm defaultValues={defaultValues()} onSubmit={saveEntity}>
             <div className="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-              <h5 className="mb-0 fw-bold" style={{ color: '#00324d' }}>
-                <FontAwesomeIcon icon="calendar-alt" className="me-2" style={{ color: '#6bc120' }} />
+              <h5 className="form-section-heading">
+                <FontAwesomeIcon icon="calendar-alt" className="me-2 form-section-icon" />
                 Información del Trimestre
               </h5>
-              <span className="text-muted" style={{ fontSize: '0.85rem' }}>
-                * Campos obligatorios
-              </span>
+              <span className="text-muted small">* Campos obligatorios</span>
             </div>
 
             <ValidatedField
@@ -116,9 +112,7 @@ export const TrimesterUpdate = () => {
                 maxLength: { value: 30, message: translate('entity.validation.maxlength', { max: 30 }) },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
-              Ingrese el nombre identificador oficial del período académico.
-            </small>
+            <small className="form-text text-muted form-helper-note">Ingrese el nombre identificador oficial del período académico.</small>
 
             <ValidatedField
               label="FECHA DE INICIO *"
@@ -131,9 +125,7 @@ export const TrimesterUpdate = () => {
                 required: { value: true, message: translate('entity.validation.required') },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
-              Fecha oficial de inicio de actividades lectivas.
-            </small>
+            <small className="form-text text-muted form-helper-note">Fecha oficial de inicio de actividades lectivas.</small>
             <ValidatedField
               label="FECHA DE FIN *"
               id="trimester-endDate"
@@ -145,9 +137,7 @@ export const TrimesterUpdate = () => {
                 required: { value: true, message: translate('entity.validation.required') },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
-              Fecha oficial de culminación del trimestre.
-            </small>
+            <small className="form-text text-muted form-helper-note">Fecha oficial de culminación del trimestre.</small>
 
             {!isNew && <ValidatedField label="ESTADO" id="trimester-status" name="status" data-cy="status" type="text" disabled />}
 
@@ -161,20 +151,11 @@ export const TrimesterUpdate = () => {
                     to="/trimester"
                     replace
                     variant="outline-secondary"
-                    className="fw-bold"
-                    style={{ borderRadius: '8px', padding: '10px 20px', borderColor: '#d3d3d3', color: '#4a4a4a' }}
+                    className="btn-sena-secondary"
                   >
                     Cancelar
                   </Button>
-                  <Button
-                    variant="success"
-                    id="save-entity"
-                    data-cy="entityCreateSaveButton"
-                    type="submit"
-                    disabled={updating}
-                    className="fw-bold"
-                    style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-                  >
+                  <Button id="save-entity" data-cy="entityCreateSaveButton" type="submit" disabled={updating} className="btn-sena-primary">
                     <FontAwesomeIcon icon="check" className="me-2" />
                     Crear Trimestre
                   </Button>
@@ -186,19 +167,11 @@ export const TrimesterUpdate = () => {
                     variant="outline-secondary"
                     onClick={handleCancelClick}
                     data-cy="entityCreateCancelButton"
-                    className="fw-bold"
-                    style={{ borderRadius: '8px', padding: '10px 20px', borderColor: '#d3d3d3', color: '#4a4a4a' }}
+                    className="btn-sena-secondary"
                   >
                     Cancelar
                   </Button>
-                  <Button
-                    variant="success"
-                    type="submit"
-                    disabled={updating}
-                    data-cy="entityCreateSaveButton"
-                    className="fw-bold"
-                    style={{ backgroundColor: '#388e3c', borderColor: '#388e3c', borderRadius: '8px', padding: '10px 20px' }}
-                  >
+                  <Button type="submit" disabled={updating} data-cy="entityCreateSaveButton" className="btn-sena-primary">
                     <FontAwesomeIcon icon="check" className="me-2" />
                     Guardar Cambios
                   </Button>
@@ -211,20 +184,12 @@ export const TrimesterUpdate = () => {
                     replace
                     variant="outline-secondary"
                     data-cy="entityCreateCancelButton"
-                    className="fw-bold"
-                    style={{ borderRadius: '8px', padding: '10px 20px', borderColor: '#d3d3d3', color: '#4a4a4a' }}
+                    className="btn-sena-secondary"
                   >
                     <FontAwesomeIcon icon={faArrowLeft} className="me-2" />
                     Volver
                   </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    data-cy="entityCreateCancelButton"
-                    onClick={handleEditClick}
-                    className="fw-bold"
-                    style={{ borderRadius: '8px', padding: '10px 20px' }}
-                  >
+                  <Button type="button" data-cy="entityEditButton" onClick={handleEditClick} className="btn-sena-primary">
                     Editar
                   </Button>
                 </>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Table } from 'react-bootstrap';
-import { JhiItemCount, JhiPagination, TextFormat, Translate, getPaginationState } from 'react-jhipster';
+import { TextFormat, Translate, getPaginationState } from 'react-jhipster';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
@@ -8,10 +8,30 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { APP_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import {
+  ActionIconGroup,
+  ActionLink,
+  EmptyState,
+  EntityCard,
+  EntityPagination,
+  PageHeader,
+  StatusBadge,
+  type StatusBadgeVariant,
+} from 'app/shared/components';
 import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE, SORT } from 'app/shared/util/pagination.constants';
 
 import { getEntities } from './audit-log.reducer';
+
+const getAttendanceStateVariant = (state?: string): StatusBadgeVariant => {
+  if (state === 'FALLA') {
+    return 'danger';
+  }
+  if (state === 'JUSTIFICADA') {
+    return 'info';
+  }
+  return 'active';
+};
 
 export const AuditLog = () => {
   const dispatch = useAppDispatch();
@@ -93,108 +113,108 @@ export const AuditLog = () => {
 
   return (
     <div>
-      <h2 id="audit-log-heading" data-cy="AuditLogHeading">
-        <Translate contentKey="senaAttendanceApp.auditLog.home.title">Audit Logs</Translate>
-        <div className="d-flex justify-content-end">
-          <Button className="me-2" variant="info" onClick={handleSyncList} disabled={loading}>
-            <FontAwesomeIcon icon="sync" spin={loading} />{' '}
+      <PageHeader
+        section="AUDITORÍA"
+        headingId="audit-log-heading"
+        headingDataCy="AuditLogHeading"
+        title={<Translate contentKey="senaAttendanceApp.auditLog.home.title">Audit Logs</Translate>}
+        description="Historial de cambios realizados sobre los registros de asistencia institucional."
+        actions={
+          <Button variant="outline-secondary" className="btn-sena-secondary" onClick={handleSyncList} disabled={loading}>
+            <FontAwesomeIcon icon="sync" spin={loading} className="me-2" />
             <Translate contentKey="senaAttendanceApp.auditLog.home.refreshListLabel">Refresh List</Translate>
           </Button>
-        </div>
-      </h2>
-      <div className="table-responsive">
+        }
+      />
+
+      <EntityCard>
         {auditLogList?.length > 0 ? (
-          <Table responsive>
-            <thead>
-              <tr>
-                <th className="hand" onClick={sort('id')}>
-                  <Translate contentKey="senaAttendanceApp.auditLog.id">ID</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('id')} />
-                </th>
-                <th className="hand" onClick={sort('previousState')}>
-                  <Translate contentKey="senaAttendanceApp.auditLog.previousState">Previous State</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('previousState')} />
-                </th>
-                <th className="hand" onClick={sort('newState')}>
-                  <Translate contentKey="senaAttendanceApp.auditLog.newState">New State</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('newState')} />
-                </th>
-                <th className="hand" onClick={sort('editDate')}>
-                  <Translate contentKey="senaAttendanceApp.auditLog.editDate">Edit Date</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('editDate')} />
-                </th>
-                <th>
-                  <Translate contentKey="senaAttendanceApp.auditLog.modifiedBy">Modified By</Translate> <FontAwesomeIcon icon="sort" />
-                </th>
-                <th>
-                  <Translate contentKey="senaAttendanceApp.auditLog.attendance">Attendance</Translate> <FontAwesomeIcon icon="sort" />
-                </th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {auditLogList.map(auditLog => (
-                <tr key={`entity-${auditLog.id}`} data-cy="entityTable">
-                  <td>
-                    <Button as={Link as any} to={`/audit-log/${auditLog.id}`} variant="link" size="sm">
-                      {auditLog.id}
-                    </Button>
-                  </td>
-                  <td>
-                    <Translate contentKey={`senaAttendanceApp.StateAttendance.${auditLog.previousState}`} />
-                  </td>
-                  <td>
-                    <Translate contentKey={`senaAttendanceApp.StateAttendance.${auditLog.newState}`} />
-                  </td>
-                  <td>{auditLog.editDate ? <TextFormat type="date" value={auditLog.editDate} format={APP_DATE_FORMAT} /> : null}</td>
-                  <td>
-                    {auditLog.modifiedBy ? (
-                      <Link to={`/user-profile/${auditLog.modifiedBy.id}`}>{auditLog.modifiedBy.documentNumber}</Link>
-                    ) : (
-                      ''
-                    )}
-                  </td>
-                  <td>{auditLog.attendance ? <Link to={`/attendance/${auditLog.attendance.id}`}>{auditLog.attendance.date}</Link> : ''}</td>
-                  <td className="text-end">
-                    <div className="btn-group flex-btn-group-container">
-                      <Button as={Link as any} to={`/audit-log/${auditLog.id}`} variant="info" size="sm" data-cy="entityDetailsButton">
-                        <FontAwesomeIcon icon="eye" />{' '}
-                        <span className="d-none d-md-inline">
-                          <Translate contentKey="entity.action.view">View</Translate>
-                        </span>
-                      </Button>
-                    </div>
-                  </td>
+          <>
+            <Table responsive className="custom-table">
+              <thead>
+                <tr>
+                  <th className="hand" onClick={sort('previousState')}>
+                    <Translate contentKey="senaAttendanceApp.auditLog.previousState">Previous State</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('previousState')} />
+                  </th>
+                  <th className="hand" onClick={sort('newState')}>
+                    <Translate contentKey="senaAttendanceApp.auditLog.newState">New State</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('newState')} />
+                  </th>
+                  <th className="hand" onClick={sort('editDate')}>
+                    <Translate contentKey="senaAttendanceApp.auditLog.editDate">Edit Date</Translate>{' '}
+                    <FontAwesomeIcon icon={getSortIconByFieldName('editDate')} />
+                  </th>
+                  <th>
+                    <Translate contentKey="senaAttendanceApp.auditLog.modifiedBy">Modified By</Translate>
+                  </th>
+                  <th>
+                    <Translate contentKey="senaAttendanceApp.auditLog.attendance">Attendance</Translate>
+                  </th>
+                  <th className="text-end">ACCIONES</th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          !loading && (
-            <div className="alert alert-success">
-              <Translate contentKey="senaAttendanceApp.auditLog.home.notFound">No Audit Logs found</Translate>
-            </div>
-          )
-        )}
-      </div>
-      {totalItems ? (
-        <div className={auditLogList && auditLogList.length > 0 ? '' : 'd-none'}>
-          <div className="justify-content-center d-flex">
-            <JhiItemCount page={paginationState.activePage} total={totalItems} itemsPerPage={paginationState.itemsPerPage} i18nEnabled />
-          </div>
-          <div className="justify-content-center d-flex">
-            <JhiPagination
+              </thead>
+              <tbody>
+                {auditLogList.map(auditLog => (
+                  <tr key={`entity-${auditLog.id}`} data-cy="entityTable">
+                    <td>
+                      {auditLog.previousState ? (
+                        <StatusBadge
+                          variant={getAttendanceStateVariant(auditLog.previousState)}
+                          label={<Translate contentKey={`senaAttendanceApp.StateAttendance.${auditLog.previousState}`} />}
+                        />
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      {auditLog.newState ? (
+                        <StatusBadge
+                          variant={getAttendanceStateVariant(auditLog.newState)}
+                          label={<Translate contentKey={`senaAttendanceApp.StateAttendance.${auditLog.newState}`} />}
+                        />
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="tabular-nums">
+                      {auditLog.editDate ? <TextFormat type="date" value={auditLog.editDate} format={APP_DATE_FORMAT} /> : '—'}
+                    </td>
+                    <td className="tabular-nums">
+                      {auditLog.modifiedBy ? (
+                        <Link to={`/user-profile/${auditLog.modifiedBy.id}`}>{auditLog.modifiedBy.documentNumber}</Link>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="tabular-nums">
+                      {auditLog.attendance ? <Link to={`/attendance/${auditLog.attendance.id}`}>{auditLog.attendance.date}</Link> : '—'}
+                    </td>
+                    <td className="text-end">
+                      <ActionIconGroup>
+                        <ActionLink to={`/audit-log/${auditLog.id}`} icon="eye" title="Ver detalle" data-cy="entityDetailsButton" />
+                      </ActionIconGroup>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <EntityPagination
               activePage={paginationState.activePage}
-              onSelect={handlePagination}
-              maxButtons={5}
-              itemsPerPage={paginationState.itemsPerPage}
               totalItems={totalItems}
+              itemsPerPage={paginationState.itemsPerPage}
+              onSelect={handlePagination}
+              visible={auditLogList.length > 0}
             />
-          </div>
-        </div>
-      ) : (
-        ''
-      )}
+          </>
+        ) : !loading ? (
+          <EmptyState
+            icon="clipboard-list"
+            message="No hay registros de auditoría"
+            description="Aún no se han registrado modificaciones de asistencia."
+          />
+        ) : null}
+      </EntityCard>
     </div>
   );
 };

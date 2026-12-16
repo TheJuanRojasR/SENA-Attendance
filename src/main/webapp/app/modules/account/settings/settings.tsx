@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Col, Form, FormLabel, Row } from 'react-bootstrap';
+import { Button, Col, Form, FormLabel, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, isEmail, translate } from 'react-jhipster';
 
 import { type FieldError, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
-import { getSession } from 'app/shared/reducers/authentication';
-
+import { EntityCard, PageHeader } from 'app/shared/components';
 import PasswordStrengthBar from 'app/shared/layout/password/password-strength-bar';
+import { getSession } from 'app/shared/reducers/authentication';
 
 import { getAccountProfile, reset, saveAccountSettings } from './settings.reducer';
 
@@ -60,7 +60,17 @@ export const SettingsPage = () => {
   }, [updateFailure, errorMessage]);
 
   const handleEditClick = () => setIsEditing(true);
-  const handleCancelClick = () => setIsEditing(false);
+  const handleCancelClick = () => {
+    if (profile) {
+      resetForm({
+        ...profile,
+        email: profile.user?.email,
+        documentType: profile.documentType?.name,
+      });
+    }
+    setPassword('');
+    setIsEditing(false);
+  };
   const updatePassword = event => setPassword(event.target.value);
 
   const handleValidSubmit = values => {
@@ -78,14 +88,19 @@ export const SettingsPage = () => {
 
   return (
     <div>
-      <Card className="top-border-card">
+      <PageHeader
+        section="MI CUENTA"
+        headingId="settings-title"
+        title="Mi Perfil"
+        description="Administra tu información personal y configuración de seguridad."
+      />
+
+      <EntityCard className="top-border-card">
         <Row className="justify-content-center">
-          <Col md="8">
-            <h2 id="settings-title">Mi Perfil</h2>
-            <p> Administra tu información personal y configuración de seguridad </p>
+          <Col md="10">
             <Form id="settings-form" onSubmit={handleSubmit(handleValidSubmit)}>
               <Row>
-                <FormLabel className="formTitles"> Informacion Personal </FormLabel>
+                <FormLabel className="formTitles">Información Personal</FormLabel>
                 <ValidatedField
                   name="firstName"
                   label={translate('global.form.firstName.label')}
@@ -145,7 +160,7 @@ export const SettingsPage = () => {
                 />
               </Row>
               <Row>
-                <FormLabel className="formTitles"> Identificacion </FormLabel>
+                <FormLabel className="formTitles">Identificación</FormLabel>
                 <ValidatedField
                   name="documentType"
                   label="Tipo de Documento"
@@ -159,8 +174,8 @@ export const SettingsPage = () => {
                 />
                 <ValidatedField
                   name="documentNumber"
-                  label="Numero de Documento"
-                  placeholder="Numero de Documento"
+                  label="Número de Documento"
+                  placeholder="Número de Documento"
                   type="text"
                   required
                   disabled={true}
@@ -170,7 +185,7 @@ export const SettingsPage = () => {
                 />
               </Row>
               <Row>
-                <FormLabel className="formTitles"> Contacto y Seguirdad </FormLabel>
+                <FormLabel className="formTitles">Contacto y Seguridad</FormLabel>
                 <ValidatedField
                   name="email"
                   label={translate('global.form.email.label')}
@@ -237,24 +252,32 @@ export const SettingsPage = () => {
                 />
               </Row>
               <PasswordStrengthBar password={password} />
-              {isEditing ? (
-                <div className="d-flex">
-                  <Button variant="primary" type="submit" data-cy="submit">
-                    <Translate contentKey="settings.form.savebutton">Save</Translate>
+              <div className="d-flex gap-2 mt-3">
+                {isEditing ? (
+                  <>
+                    <Button className="btn-sena-primary" type="submit" data-cy="submit">
+                      <Translate contentKey="settings.form.savebutton">Save</Translate>
+                    </Button>
+                    <Button
+                      variant="outline-secondary"
+                      className="btn-sena-secondary"
+                      type="button"
+                      onClick={handleCancelClick}
+                      data-cy="cancel"
+                    >
+                      <Translate contentKey="settings.form.cancelbutton">Cancel</Translate>
+                    </Button>
+                  </>
+                ) : (
+                  <Button className="btn-sena-primary" type="button" onClick={handleEditClick} data-cy="edit">
+                    <Translate contentKey="settings.form.editbutton">Edit</Translate>
                   </Button>
-                  <Button variant="primary" type="button" onClick={handleCancelClick} data-cy="cancel">
-                    <Translate contentKey="settings.form.cancelbutton">Cancel</Translate>
-                  </Button>
-                </div>
-              ) : (
-                <Button variant="primary" type="button" onClick={handleEditClick} data-cy="edit">
-                  <Translate contentKey="settings.form.editbutton">Edit</Translate>
-                </Button>
-              )}
+                )}
+              </div>
             </Form>
           </Col>
         </Row>
-      </Card>
+      </EntityCard>
     </div>
   );
 };

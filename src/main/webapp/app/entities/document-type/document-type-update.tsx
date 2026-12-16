@@ -72,9 +72,7 @@ export const DocumentTypeUpdate = () => {
         <div>
           <div className="breadcrumb-text">
             INICIO <span className="separator">/</span> TIPOS DE DOCUMENTO <span className="separator">/</span>{' '}
-            <span className="current" style={{ color: '#6bc120', fontWeight: 'bold' }}>
-              {isNew ? 'CREAR NUEVO' : 'EDITAR'}
-            </span>
+            <span className="current">{isNew ? 'CREAR NUEVO' : 'EDITAR'}</span>
           </div>
           <h2 id="documentType-heading" data-cy="DocumentTypeCreateUpdateHeading" className="page-title">
             {isNew ? 'Crear Nuevo Tipo de Documento' : 'Editar Tipo de Documento'}
@@ -93,13 +91,11 @@ export const DocumentTypeUpdate = () => {
         ) : (
           <ValidatedForm defaultValues={defaultValues()} onSubmit={saveEntity}>
             <div className="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-              <h5 className="mb-0 fw-bold" style={{ color: '#00324d' }}>
-                <FontAwesomeIcon icon="id-card" className="me-2" style={{ color: '#6bc120' }} />
+              <h5 className="form-section-heading">
+                <FontAwesomeIcon icon="id-card" className="me-2 form-section-icon" />
                 Información del Documento
               </h5>
-              <span className="text-muted" style={{ fontSize: '0.85rem' }}>
-                * Campos obligatorios
-              </span>
+              <span className="text-muted small">* Campos obligatorios</span>
             </div>
 
             <ValidatedField
@@ -114,7 +110,7 @@ export const DocumentTypeUpdate = () => {
                 maxLength: { value: 30, message: translate('entity.validation.maxlength', { max: 30 }) },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
+            <small className="form-text text-muted form-helper-note">
               Ingrese el nombre formal completo del tipo de documento de identidad.
             </small>
 
@@ -131,7 +127,7 @@ export const DocumentTypeUpdate = () => {
                 maxLength: { value: 10, message: translate('entity.validation.maxlength', { max: 10 }) },
               }}
             />
-            <small className="form-text text-muted mb-4 d-block" style={{ marginTop: '-12px' }}>
+            <small className="form-text text-muted form-helper-note">
               {initialsLocked
                 ? 'Este tipo de documento ya está en uso por usuarios: las iniciales no se pueden modificar.'
                 : 'Abreviatura oficial utilizada en reportes y listas del sistema.'}
@@ -149,20 +145,11 @@ export const DocumentTypeUpdate = () => {
                 to="/document-type"
                 replace
                 variant="outline-secondary"
-                className="fw-bold"
-                style={{ borderRadius: '8px', padding: '10px 20px', borderColor: '#d3d3d3', color: '#4a4a4a' }}
+                className="btn-sena-secondary"
               >
                 Cancelar
               </Button>
-              <Button
-                variant="success"
-                id="save-entity"
-                data-cy="entityCreateSaveButton"
-                type="submit"
-                disabled={updating}
-                className="fw-bold"
-                style={{ backgroundColor: '#6bc120', borderColor: '#6bc120', borderRadius: '8px', padding: '10px 20px' }}
-              >
+              <Button id="save-entity" data-cy="entityCreateSaveButton" type="submit" disabled={updating} className="btn-sena-primary">
                 <FontAwesomeIcon icon="save" className="me-2" />
                 {isNew ? 'Crear Tipo de Documento' : 'Guardar Cambios'}
               </Button>
